@@ -1,0 +1,20 @@
+[Unit]
+Description=OpenBot Image Review (chat card server)
+After=network.target
+
+[Service]
+User=openbot
+WorkingDirectory=/opt/openbot-image-review
+Environment=REVISAO_DADOS=/srv/revisao-imagem
+Environment=REVISAO_URL=https://example.com/revisao-imagem/
+ExecStart=/usr/bin/python3 -I /opt/openbot-image-review/imagem.py servir 127.0.0.1 8096
+Restart=always
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/srv/revisao-imagem
+
+[Install]
+WantedBy=multi-user.target

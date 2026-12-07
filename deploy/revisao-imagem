@@ -1,0 +1,5 @@
+#!/bin/sh
+# The agents' command. Install as /usr/local/bin/revisao-imagem.
+export REVISAO_DADOS=/srv/revisao-imagem
+export REVISAO_URL=https://example.com/revisao-imagem/
+exec /usr/bin/python3 -I /opt/openbot-image-review/imagem.py "$@"

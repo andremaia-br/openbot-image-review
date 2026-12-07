@@ -1,0 +1,429 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Revisão de imagem</title>
+<style>
+:root{--bg:#0f1115;--panel:var(--card,#171a21);--panel2:#1d212a;--line:var(--border,#2a303c);--tx:var(--foreground,#e8eaf0);--mut:var(--muted-foreground,#8b93a7);--ac:#4f8cff;--red:#ff4d5e;--amb:#ffb020;--grn:#2ecc71;
+  --st:env(safe-area-inset-top);--sb:env(safe-area-inset-bottom);--sl:env(safe-area-inset-left);--sr:env(safe-area-inset-right)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html{touch-action:pan-x pan-y;-webkit-text-size-adjust:100%;text-size-adjust:100%}
+html,body{margin:0;background:transparent;color:var(--tx);font:15px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;-webkit-user-select:none;user-select:none}
+.mut{color:var(--mut)}
+header{display:flex;align-items:center;gap:10px;padding:calc(8px + var(--st)) calc(12px + var(--sr)) 8px calc(12px + var(--sl));background:rgba(15,17,21,.92);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+.ttl{flex:1;min-width:0}.ttl b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ttl small{display:block;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.seg{display:flex;background:var(--panel2);border-radius:9px;padding:2px}
+.seg button{padding:6px 11px;border-radius:7px;color:var(--mut);font-weight:600;font-size:14px}
+.seg button.on{background:var(--line);color:var(--tx)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:40px;padding:0 14px;border-radius:10px;background:var(--panel2);font-weight:600}
+.btn.pri{background:var(--ac);color:#fff}.btn.pri:disabled{background:var(--panel2);color:var(--mut)}
+.btn.grn{background:rgba(46,204,113,.16);color:var(--grn)}.btn.red{background:rgba(255,77,94,.14);color:var(--red)}
+.badge{min-width:20px;height:20px;padding:0 6px;border-radius:10px;background:#fff;color:var(--ac);font-size:12px;display:inline-grid;place-items:center}
+main{display:grid;grid-template-columns:1fr}
+.stage{padding:10px calc(12px + var(--sr)) 10px calc(12px + var(--sl))}
+.visor{position:relative;height:min(62vh,760px);border-radius:12px;overflow:hidden;background:#0a0b0e;touch-action:none}
+.visor canvas{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:grab}
+.visor .zm:empty{display:none}.visor .zm{position:absolute;right:8px;bottom:8px;font-size:12px;color:#fff;background:rgba(0,0,0,.55);padding:2px 8px;border-radius:6px;pointer-events:none}
+body.compondo .visor canvas{cursor:crosshair}
+body.compondo .visor::after{content:"";position:absolute;inset:0;border:2px solid var(--red);border-radius:12px;pointer-events:none}
+body.compondo #strip,body.compondo #bar,body.compondo #add{display:none}
+.strip{display:flex;gap:8px;overflow-x:auto;padding:8px 0 2px}
+.strip button{position:relative;flex:0 0 auto;width:58px;height:58px;border-radius:9px;overflow:hidden;padding:0;border:2px solid transparent;background:#000}
+.strip button.on{border-color:var(--ac)}
+.strip img{width:100%;height:100%;object-fit:cover;display:block}
+.strip .n{position:absolute;left:3px;top:3px;font-size:11px;font-weight:700;background:rgba(0,0,0,.7);border-radius:5px;padding:0 4px}
+.strip .c{position:absolute;right:3px;bottom:3px;min-width:16px;height:16px;border-radius:8px;background:var(--amb);color:#111;font-size:10px;font-weight:800;display:grid;place-items:center}
+.bar{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.chipb{min-height:34px;padding:0 11px;border-radius:9px;background:var(--panel2);color:var(--mut);font-size:13px;font-weight:600}
+.chipb.on{background:rgba(79,140,255,.18);color:var(--ac)}
+.add{width:100%;margin-top:8px;min-height:48px;font-size:16px}
+.list{padding:4px calc(12px + var(--sr)) calc(24px + var(--sb)) calc(12px + var(--sl))}
+.lh{display:flex;align-items:baseline;gap:8px;margin:10px 2px}.lh h2{font-size:17px;margin:0}
+.empty{padding:28px 16px;text-align:center;color:var(--mut);border:1px dashed var(--line);border-radius:12px}
+.card{display:flex;gap:12px;padding:10px;border-radius:12px;background:var(--panel);margin-bottom:8px;border:1px solid transparent}
+.card.sel{border-color:var(--ac)}
+.thumb{position:relative;flex:0 0 84px;height:84px;border-radius:8px;overflow:hidden;background:#000;padding:0}
+.thumb img{width:100%;height:100%;object-fit:cover;display:block}
+.thumb .t{position:absolute;left:4px;bottom:4px;padding:1px 5px;border-radius:5px;background:rgba(0,0,0,.75);font-size:11px;font-weight:700}
+.num{display:inline-grid;place-items:center;min-width:20px;height:20px;border-radius:10px;font-size:11px;font-weight:800;color:#111;margin-right:6px;vertical-align:1px}
+.body{flex:1;min-width:0}.body p{margin:0 0 4px;word-wrap:break-word}
+.meta{font-size:12px;color:var(--mut);display:flex;gap:6px;align-items:center;white-space:nowrap;flex-wrap:wrap}
+.chip{padding:1px 7px;border-radius:6px;font-weight:700;font-size:11px}
+.chip.rascunho{background:rgba(255,176,32,.14);color:var(--amb)}.chip.enviado{background:rgba(79,140,255,.16);color:var(--ac)}
+.chip.corrigido{background:rgba(176,124,255,.16);color:#b07cff}.chip.aprovado{background:rgba(46,204,113,.16);color:var(--grn)}.chip.reaberto{background:rgba(255,77,94,.14);color:var(--red)}
+.sw2{display:inline-block;width:11px;height:11px;border-radius:3px;border:1px solid var(--line);vertical-align:-1px}
+.reply{margin-top:6px;padding:6px 9px;border-left:3px solid #b07cff;background:var(--panel2);border-radius:0 8px 8px 0;font-size:13px}.reply.re{border-left-color:var(--red)}
+.ic{margin-left:auto;display:flex;gap:2px}
+.ib2{width:34px;height:34px;border-radius:9px;display:grid;place-items:center;color:var(--mut)}.ib2:active{background:var(--panel2)}.ib2 svg{width:18px;height:18px}
+.ib2.sure{width:auto;padding:0 10px;background:rgba(255,77,94,.14);color:var(--red);font-weight:700;font-size:13px}
+.tk{min-width:38px;height:36px;border-radius:9px;background:var(--panel2);font-size:17px;display:grid;place-items:center}.tk.on{background:var(--ac);color:#fff}
+.acts{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}.acts .btn{min-height:34px;padding:0 11px;font-size:13px}
+.done{margin:0 0 10px;padding:12px;border-radius:12px;background:rgba(46,204,113,.12);color:var(--grn);font-weight:700;text-align:center}
+.done .btn{margin-top:10px}.done.neutro{background:var(--panel);color:var(--mut);font-weight:500}
+.erro{color:var(--red)}
+.scrim{display:none;margin-top:10px}.scrim.open{display:block}
+.sheet{background:var(--panel);border:1px solid var(--line);border-radius:14px;overflow:hidden;padding-bottom:12px}
+.sbar{display:flex;align-items:center;gap:8px;padding:10px 12px;background:var(--panel);border-bottom:1px solid var(--line)}
+.sbar b{flex:1;text-align:center}
+.sec{padding:12px}
+.tools{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.sw{width:30px;height:30px;border-radius:50%;border:3px solid transparent}.sw.on{border-color:#fff}
+.dica{font-size:12px;color:var(--mut);margin-top:8px}
+textarea{width:100%;min-height:90px;margin-top:10px;padding:12px;border-radius:10px;border:1px solid var(--line);background:var(--panel2);color:var(--tx);font-family:inherit;font-size:16px;line-height:1.4;resize:vertical}
+textarea:focus{outline:2px solid var(--ac);border-color:transparent}
+.sl{display:flex;gap:10px;padding:8px 0;border-bottom:1px solid var(--line);font-size:14px}
+.sl b{flex:0 0 auto;color:var(--amb)}
+.ok{text-align:center;padding:24px 12px}.ok .big{font-size:42px}
+.toast{max-height:0;overflow:hidden;opacity:0;transition:.25s;text-align:center;font-weight:600;color:var(--grn)}
+.toast.show{max-height:40px;opacity:1;padding-top:8px}
+/* capa na conversa */
+#rev{display:none;position:relative;width:100%;max-width:480px;aspect-ratio:16/9;border-radius:14px;overflow:hidden;padding:0;background:#111;color:#fff;text-align:left;margin:0}
+#rev .tiles{position:absolute;inset:0;display:flex;gap:2px}
+#rev .tiles img{flex:1;min-width:0;height:100%;object-fit:cover}
+#rev .tiles.um img{object-fit:contain}
+#rev .grad{position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,0) 45%,rgba(0,0,0,.78))}
+#rev .cta{position:absolute;left:50%;top:44%;transform:translate(-50%,-50%);padding:12px 20px;border-radius:999px;background:rgba(255,255,255,.94);color:#111;font-weight:700;font-size:16px;white-space:nowrap;box-shadow:0 6px 24px rgba(0,0,0,.35)}
+#rev .info{position:absolute;left:14px;right:14px;bottom:10px;display:flex;flex-direction:column}
+#rev .info b{font-size:16px}#rev .info small{font-size:12px;opacity:.85}
+#fechar{width:40px;padding:0;font-size:18px}
+body.compacto header,body.compacto main{display:none!important}
+body.compacto #rev{display:block}
+body.fechada #add,body.fechada #send{display:none}
+@media (pointer:fine){header{padding-right:150px}}
+@media (max-width:440px){.seg button{padding:6px 9px}.btn{padding:0 11px}}
+@media (min-width:900px){
+  main{grid-template-columns:minmax(0,1fr) 400px;align-items:stretch}
+  .stage{padding:16px}.visor{height:min(74vh,820px)}
+  .list{position:relative;border-left:1px solid var(--line);padding:0}
+  .lst{position:absolute;inset:0;overflow-y:auto;overscroll-behavior:contain;padding:6px 16px 16px}
+}
+</style>
+</head>
+<body>
+<button id="rev"><span class="tiles" id="tiles"></span><span class="grad"></span><span class="cta">Fazer revisão</span><span class="info"><b id="revT"></b><small id="revInfo"></small></span></button>
+<header>
+  <button class="btn" id="fechar" aria-label="Fechar a revisão">✕</button>
+  <div class="ttl"><b id="tit"></b><small id="sub"></small></div>
+  <div class="seg" id="vers"></div>
+  <button class="btn pri" id="send" disabled>Enviar <span class="badge" id="nsend">0</span></button>
+</header>
+<main>
+  <section class="stage">
+    <div class="visor" id="visor"><canvas id="cv"></canvas><span class="zm" id="zm"></span></div>
+    <div class="strip" id="strip"></div>
+    <div class="bar" id="bar"></div>
+    <button class="btn pri add" id="add">＋ Comentar</button>
+    <div class="toast" id="toast"></div>
+<div class="scrim" id="compS"><div class="sheet">
+  <div class="sbar"><button class="btn" id="cCancel">Cancelar</button><b id="cTit"></b><button class="btn pri" id="cSave">Salvar</button></div>
+  <div class="sec">
+    <div class="tools">
+      <button class="tk on" data-k="ponto" aria-label="Ponto">📍</button><button class="tk" data-k="livre" aria-label="Livre">✎</button><button class="tk" data-k="seta" aria-label="Seta">↗</button><button class="tk" data-k="ret" aria-label="Retângulo">▭</button><button class="tk" data-k="elipse" aria-label="Círculo">◯</button>
+      <button class="sw on" style="background:#ff4d5e" data-c="#ff4d5e"></button><button class="sw" style="background:#ffd21f" data-c="#ffd21f"></button><button class="sw" style="background:#2f7bff" data-c="#2f7bff"></button><button class="sw" style="background:#fff" data-c="#ffffff"></button>
+      <button class="tk" id="dUndo" aria-label="Desfazer">↶</button>
+    </div>
+    <div class="dica">Um dedo marca ou desenha. Dois dedos dão zoom e arrastam.</div>
+    <textarea id="cTxt" placeholder="O que mudar aqui?"></textarea>
+  </div>
+</div></div>
+<div class="scrim" id="sendS"><div class="sheet" id="sendBox"></div></div>
+  </section>
+  <section class="list"><div class="lst">
+    <div id="alldone"></div>
+    <div class="lh"><h2>Apontamentos</h2><span class="mut" id="cnt"></span></div>
+    <div id="cards"></div>
+  </div></section>
+</main>
+<script>
+const S = {view: 0, q: 1, versoes: [], list: [], titulo: '', agente: 'agente', eu: '', status: 'aberta'};
+let sel = null, comparar = false, cortina = .5, guiaSeg = false, guiaTer = false;
+const last = () => S.versoes.length ? S.versoes[S.versoes.length - 1].n : 0;
+const quadros = n => (S.versoes.find(x => x.n === n) || {meta: {quadros: []}}).meta.quadros;
+const fechada = () => S.status === 'aprovada';
+const podeComentar = () => !fechada() && S.view && S.view === last();
+const num = c => c.id.slice(1);
+const visiveis = () => S.list.filter(c => c.v <= S.view).sort((a, b) => a.q - b.q || num(a) - num(b));
+const pending = () => S.list.filter(c => ABERTOS.includes(c.status) && c.de === S.eu);
+const label = s => ({rascunho: 'não enviado', enviado: 'enviado', corrigido: 'corrigido pelo ' + S.agente, aprovado: 'aprovado', reaberto: 'reaberto'}[s]);
+const tela = (n, q) => `${BASE}v${n}/${q}.jpg`;
+const byId = id => S.list.find(c => c.id === id);
+
+/* ---------- visor: imagem, zoom, cortina, guias, pontos e desenho ---------- */
+const cv = $('#cv'), ctx = cv.getContext('2d'), visor = $('#visor');
+const V = {W: 0, H: 0, k0: 1, z: 1, ox: 0, oy: 0, img: null, prev: null, tw: 1, th: 1};
+const cache = new Map();
+function imagem(src) {
+  let im = cache.get(src);
+  if (!im) { im = new Image(); im.crossOrigin = 'anonymous'; im.onload = () => { im.ok = true; desenhar() }; im.src = src; cache.set(src, im) }
+  return im;
+}
+const K = () => V.k0 * V.z;
+function limitar() {
+  const w = V.tw * K(), h = V.th * K();
+  V.ox = w <= V.W ? (V.W - w) / 2 : Math.min(0, Math.max(V.W - w, V.ox));
+  V.oy = h <= V.H ? (V.H - h) / 2 : Math.min(0, Math.max(V.H - h, V.oy));
+}
+function ajustar() { V.z = 1; V.k0 = Math.min(V.W / V.tw, V.H / V.th); limitar(); desenhar() }
+function zoom(z, sx, sy) { const u = (sx - V.ox) / K(), w = (sy - V.oy) / K(); V.z = Math.max(1, Math.min(12, z)); V.ox = sx - u * K(); V.oy = sy - w * K(); limitar(); desenhar() }
+const naImagem = (sx, sy) => [+((sx - V.ox) / (V.tw * K())).toFixed(4), +((sy - V.oy) / (V.th * K())).toFixed(4)];
+const naTela = (x, y) => [V.ox + x * V.tw * K(), V.oy + y * V.th * K()];
+function medir() {
+  const r = visor.getBoundingClientRect(), d = devicePixelRatio || 1;
+  if (!r.width) return;
+  V.W = r.width; V.H = r.height; cv.width = Math.round(V.W * d); cv.height = Math.round(V.H * d); ajustar();
+}
+new ResizeObserver(medir).observe(visor);
+function mostrar(n, q = S.q) { // versão e quadro no visor
+  const Q = quadros(n); S.view = n; S.q = Math.min(Math.max(1, q), Q.length || 1);
+  const m = Q[S.q - 1]; if (!m) return render();
+  V.tw = m.tw; V.th = m.th; V.img = imagem(tela(n, S.q));
+  const pq = n > 1 && quadros(n - 1)[S.q - 1]; V.prev = pq ? imagem(tela(n - 1, S.q)) : null;
+  if (!V.prev) comparar = false;
+  ajustar(); render();
+}
+function pino(x, y, txt, cor, grande) {
+  const [sx, sy] = naTela(x, y), r = grande ? 15 : 12;
+  ctx.beginPath(); ctx.arc(sx, sy, r, 0, 7); ctx.fillStyle = cor; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = '#0f1115'; ctx.stroke();
+  ctx.fillStyle = '#111'; ctx.font = `800 ${grande ? 13 : 11}px -apple-system,sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(txt, sx, sy + .5);
+}
+const marcaDe = c => c.x != null ? [c.x, c.y] : c.area ? [c.area[0], c.area[1]] : null;
+function desenhar() {
+  const d = devicePixelRatio || 1, w = V.tw * K(), h = V.th * K();
+  ctx.setTransform(d, 0, 0, d, 0, 0); ctx.clearRect(0, 0, V.W, V.H);
+  if (!V.img || !V.img.ok) { $('#zm').textContent = 'carregando…'; return }
+  ctx.drawImage(V.img, V.ox, V.oy, w, h);
+  if (comparar && V.prev && V.prev.ok) {
+    const cx = V.ox + cortina * w;
+    ctx.save(); ctx.beginPath(); ctx.rect(V.ox, V.oy, cx - V.ox, h); ctx.clip(); ctx.drawImage(V.prev, V.ox, V.oy, w, h); ctx.restore();
+    ctx.fillStyle = '#fff'; ctx.fillRect(cx - 1, Math.max(0, V.oy), 2, Math.min(V.H, h));
+    const my = V.H / 2; ctx.beginPath(); ctx.arc(cx, my, 16, 0, 7); ctx.fill();
+    ctx.fillStyle = '#111'; ctx.font = '700 12px -apple-system,sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('⇆', cx, my + 1);
+    ctx.font = '700 12px -apple-system,sans-serif'; ctx.textBaseline = 'top';
+    const tag = (t, x, al) => { ctx.textAlign = al; ctx.fillStyle = 'rgba(0,0,0,.6)'; const tw = ctx.measureText(t).width + 12; ctx.fillRect(al === 'left' ? x : x - tw, 8, tw, 20); ctx.fillStyle = '#fff'; ctx.fillText(t, al === 'left' ? x + 6 : x - 6, 12) };
+    if (cortina > .08) tag('v' + (S.view - 1), Math.max(8, V.ox + 8), 'left');
+    if (cortina < .92) tag('v' + S.view, Math.min(V.W - 8, V.ox + w - 8), 'right');
+  }
+  ctx.save(); ctx.strokeStyle = 'rgba(255,255,255,.75)'; ctx.lineWidth = 1; ctx.setLineDash([6, 5]);
+  if (guiaSeg) { const b = V.th * 250 / 1920 * K(); ctx.fillStyle = 'rgba(255,77,94,.16)'; ctx.fillRect(V.ox, V.oy, w, b); ctx.fillRect(V.ox, V.oy + h - b, w, b); ctx.strokeRect(V.ox, V.oy + b, w, h - 2 * b) }
+  if (guiaTer) for (const f of [1 / 3, 2 / 3]) { ctx.beginPath(); ctx.moveTo(V.ox + f * w, V.oy); ctx.lineTo(V.ox + f * w, V.oy + h); ctx.moveTo(V.ox, V.oy + f * h); ctx.lineTo(V.ox + w, V.oy + f * h); ctx.stroke() }
+  ctx.restore();
+  if (compondo()) { riscar(ctx, strokes, w, h, V.ox, V.oy); if (pin) pino(pin[0], pin[1], editing ? num(editing) : '+', '#ff4d5e', true) }
+  else {
+    const s = sel && byId(sel); if (s && s.q === S.q && s.v <= S.view) riscar(ctx, s.strokes, w, h, V.ox, V.oy);
+    for (const c of visiveis()) { const m = c.q === S.q && marcaDe(c); if (m) pino(m[0], m[1], num(c), COR_ST[c.status], c.id === sel) }
+  }
+  $('#zm').textContent = V.z > 1.01 ? Math.round(V.z * 100) + '%' : '';
+  visor.style.touchAction = V.z > 1.01 || comparar || compondo() ? 'none' : 'pan-y'; // sem zoom, um dedo rola a página
+}
+/* gestos: dois dedos sempre fazem zoom e arrastam; um dedo marca/desenha (Comentar), move a cortina (Comparar) ou arrasta */
+const P = new Map(); let G = null, ultToque = 0;
+const ponto = e => { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top] };
+function pinca() { const [a, b] = [...P.values()]; return {d: Math.hypot(a[0] - b[0], a[1] - b[1]) || 1, c: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]} }
+cv.addEventListener('pointerdown', e => {
+  e.preventDefault(); try { cv.setPointerCapture(e.pointerId) } catch (_) {} P.set(e.pointerId, ponto(e));
+  if (P.size === 2) {
+    if (G && G.tipo === 'traco') strokes.pop();
+    const p = pinca(); G = {tipo: 'pinca', d0: p.d, z0: V.z, u: (p.c[0] - V.ox) / K(), w: (p.c[1] - V.oy) / K()}; desenhar(); return;
+  }
+  if (P.size > 2) return;
+  const [sx, sy] = ponto(e), q = naImagem(sx, sy);
+  G = {tipo: 'arrasto', x0: sx, y0: sy, ox: V.ox, oy: V.oy, t: performance.now(), moveu: false};
+  if (compondo()) {
+    if (tool === 'ponto') { pin = q.map(v => Math.max(0, Math.min(1, v))); G.tipo = 'ponto' }
+    else { cur = {c: color, k: tool, p: tool === 'livre' ? [q] : [q, q]}; strokes.push(cur); G.tipo = 'traco' }
+  } else if (comparar) { G.tipo = 'cortina' }
+  desenhar();
+});
+cv.addEventListener('pointermove', e => {
+  if (!P.has(e.pointerId) || !G) return;
+  P.set(e.pointerId, ponto(e));
+  if (G.tipo === 'pinca' && P.size === 2) { const p = pinca(); V.z = Math.max(1, Math.min(12, G.z0 * p.d / G.d0)); V.ox = p.c[0] - G.u * K(); V.oy = p.c[1] - G.w * K(); limitar(); return desenhar() }
+  const [sx, sy] = ponto(e), q = naImagem(sx, sy);
+  if (Math.hypot(sx - G.x0, sy - G.y0) > 6) G.moveu = true;
+  if (G.tipo === 'ponto') pin = q.map(v => Math.max(0, Math.min(1, v)));
+  else if (G.tipo === 'traco') { if (cur.k === 'livre') cur.p.push(q); else cur.p[1] = q }
+  else if (G.tipo === 'cortina') { if (G.moveu) cortina = Math.max(0, Math.min(1, q[0])) }
+  else if (G.tipo === 'arrasto' && V.z > 1) { V.ox = G.ox + sx - G.x0; V.oy = G.oy + sy - G.y0; limitar() }
+  desenhar();
+});
+function soltar(e) {
+  if (!P.has(e.pointerId)) return;
+  P.delete(e.pointerId);
+  if (!G) return;
+  if (G.tipo === 'pinca') { if (!P.size) G = null; else G = {tipo: 'nada'}; return }
+  const toque = !G.moveu && performance.now() - G.t < 350, [sx, sy] = ponto(e);
+  if (G.tipo === 'traco') { if (cur && cur.k !== 'livre' && Math.hypot(cur.p[1][0] - cur.p[0][0], cur.p[1][1] - cur.p[0][1]) < .01) strokes.pop(); cur = null }
+  else if (G.tipo === 'cortina' && toque) cortina = cortina > .5 ? 0 : 1; // um toque alterna antes e depois
+  else if (G.tipo === 'arrasto' && toque) {
+    const agora = performance.now();
+    if (agora - ultToque < 300) { ultToque = 0; return V.z > 1.01 ? ajustar() : zoom(2.5, sx, sy) } // toque duplo
+    ultToque = agora;
+    const alvo = visiveis().filter(c => c.q === S.q && marcaDe(c)).find(c => { const [x, y] = naTela(...marcaDe(c)); return Math.hypot(x - sx, y - sy) < 22 });
+    if (alvo) focar(alvo.id, false);
+  }
+  G = null; render();
+}
+cv.addEventListener('pointerup', soltar); cv.addEventListener('pointercancel', soltar);
+cv.addEventListener('wheel', e => { e.preventDefault(); const [sx, sy] = ponto(e); zoom(V.z * Math.exp(-e.deltaY * .0025), sx, sy); clearTimeout(cv.rt); cv.rt = setTimeout(render, 200) }, {passive: false});
+
+/* ---------- servidor ---------- */
+function aplicar(e) {
+  const antes = last();
+  Object.assign(S, {titulo: e.titulo, agente: e.agente, eu: e.eu, status: e.status, aprovada_em: e.aprovada_em, versoes: e.versoes, list: e.apontamentos});
+  if (!S.view || (last() > antes && S.view === antes)) mostrar(last()); // a versão nova chegou: vai para ela
+  else render();
+}
+
+/* ---------- lista e barra ---------- */
+function render() {
+  const L = visiveis(), n = pending().length, Q = quadros(S.view), multi = Q.length > 1;
+  document.title = 'Revisão · ' + S.titulo;
+  $('#revT').textContent = $('#tit').textContent = S.titulo;
+  const nQ = quadros(last()).length, info = [S.agente, last() > 1 ? 'v' + last() : '', nQ > 1 ? nQ + ' imagens' : '',
+    fechada() ? 'aprovada' : S.list.length ? `${S.list.length} apontamento${S.list.length > 1 ? 's' : ''}` : ''].filter(Boolean).join(' · ');
+  $('#revInfo').textContent = info; $('#sub').textContent = [S.agente, multi ? `imagem ${S.q} de ${Q.length}` : '', Q[S.q - 1] ? `${Q[S.q - 1].w}×${Q[S.q - 1].h}` : ''].filter(Boolean).join(' · ');
+  const tiles = quadros(last()).slice(0, 3);
+  if (tiles.length && $('#tiles').dataset.v !== String(last())) { $('#tiles').dataset.v = last(); $('#tiles').className = 'tiles' + (tiles.length === 1 ? ' um' : ''); $('#tiles').innerHTML = tiles.map((_, i) => `<img alt="" src="${BASE}v${last()}/${i + 1}-mini.jpg">`).join('') }
+  document.body.classList.toggle('fechada', fechada());
+  $('#add').style.display = podeComentar() ? '' : 'none';
+  $('#nsend').textContent = n; $('#send').disabled = !n;
+  $('#vers').innerHTML = S.versoes.length > 1 ? S.versoes.map(x => `<button data-v="${x.n}" class="${x.n === S.view ? 'on' : ''}">v${x.n}</button>`).join('') : '';
+  $('#strip').innerHTML = multi ? Q.map((_, i) => { const k = L.filter(c => c.q === i + 1 && c.status !== 'aprovado').length;
+    return `<button data-q="${i + 1}" aria-label="Imagem ${i + 1}" class="${i + 1 === S.q ? 'on' : ''}"><img alt="" src="${BASE}v${S.view}/${i + 1}-mini.jpg"><span class="n">${i + 1}</span>${k ? `<span class="c">${k}</span>` : ''}</button>` }).join('') : '';
+  const m = Q[S.q - 1];
+  $('#bar').innerHTML = (V.prev ? `<button class="chipb ${comparar ? 'on' : ''}" id="bCmp">⇆ Comparar com v${S.view - 1}</button>` : '')
+    + (comparar ? `<button class="chipb" id="bAlt">${cortina > .5 ? 'Ver v' + S.view : 'Ver v' + (S.view - 1)}</button>` : '')
+    + (m && m.th / m.tw > 1.6 ? `<button class="chipb ${guiaSeg ? 'on' : ''}" id="bSeg">Área segura</button>` : '')
+    + `<button class="chipb ${guiaTer ? 'on' : ''}" id="bTer">Terços</button>` + (V.z > 1.01 ? `<button class="chipb" id="bFit">Ajustar</button>` : '');
+  $('#cnt').textContent = L.length || '';
+  const abertos = S.list.filter(c => c.status !== 'aprovado').length;
+  $('#alldone').innerHTML = fechada() ? `<div class="done">✓ Peça aprovada${S.aprovada_em ? ' em ' + S.aprovada_em.slice(8, 10) + '/' + S.aprovada_em.slice(5, 7) : ''}.</div>`
+    : S.versoes.length && S.view === last() && !abertos ? `<div class="done ${S.list.length ? '' : 'neutro'}">${S.list.length ? '✓ Todos os apontamentos aprovados.' : 'Se a peça já está pronta, sem apontamentos:'}<br><button class="btn grn" id="aprT">Aprovar a peça</button></div>` : '';
+  $('#cards').innerHTML = L.length ? L.map(c => `
+    <article class="card ${c.id === sel ? 'sel' : ''}" data-id="${c.id}">
+      <button class="thumb" data-go="${c.id}" aria-label="Ver o apontamento ${num(c)}"><img src="${c.area ? `${BASE}ap/${c.id}-recorte.jpg?${c.atualizado}` : `${BASE}v${c.v}/${c.q}-mini.jpg`}" alt="">${multi ? `<span class="t">${c.q}/${Q.length}</span>` : ''}</button>
+      <div class="body">
+        <p><span class="num" style="background:${COR_ST[c.status]}">${num(c)}</span>${esc(c.texto) || '<span class="mut">(sem texto)</span>'}</p>
+        <div class="meta"><span>${esc(c.autor)}${last() > 1 ? ` · v${c.v}` : ''}</span><span class="chip ${c.status}">${label(c.status)}</span>${c.cor ? `<span><i class="sw2" style="background:${c.cor}"></i> ${c.cor}</span>` : ''}<span class="ic">${icons(c)}</span></div>
+        ${c.nota ? `<div class="reply"><b>${esc(S.agente)}:</b> ${esc(c.nota)}</div>` : ''}
+        ${c.reaberto && c.status !== 'aprovado' && c.status !== 'corrigido' ? `<div class="reply re"><b>Reaberto:</b> ${esc(c.reaberto)}</div>` : ''}
+        ${acts(c) ? `<div class="acts">${acts(c)}</div>` : ''}
+      </div>
+    </article>`).join('') : `<div class="empty">Nenhum apontamento ainda.<br>Toque em <b>＋ Comentar</b> e marque na imagem.</div>`;
+  desenhar();
+}
+const PEN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>';
+const BIN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/></svg>';
+function icons(c) {
+  if (fechada() || c.de !== S.eu) return '';
+  const ed = `<button class="ib2" data-edit="${c.id}" aria-label="Editar">${PEN}</button>`;
+  if (c.status === 'rascunho') return ed + `<button class="ib2" data-del="${c.id}" aria-label="Apagar">${BIN}</button>`;
+  return c.status === 'reaberto' ? ed : '';
+}
+function acts(c) {
+  if (fechada()) return '';
+  if (c.status === 'corrigido') return `<button class="btn grn" data-ok="${c.id}">✓ Aprovar</button><button class="btn red" data-reopen="${c.id}">Reabrir</button>`;
+  if (c.status === 'aprovado') return `<button class="btn" data-reopen="${c.id}">Reabrir</button>`;
+  return '';
+}
+function focar(id, rolar = true) { // vai ao quadro do apontamento e aproxima a área marcada
+  const c = byId(id); if (!c) return;
+  sel = id; if (c.q !== S.q) mostrar(S.view, c.q);
+  if (c.area) { const [x1, y1, x2, y2] = c.area, z = Math.min(V.W / ((x2 - x1) * V.tw * V.k0), V.H / ((y2 - y1) * V.th * V.k0)) * .8;
+    V.z = Math.max(1, Math.min(4, z)); V.ox = V.W / 2 - (x1 + x2) / 2 * V.tw * K(); V.oy = V.H / 2 - (y1 + y2) / 2 * V.th * K(); limitar() }
+  render();
+  if (rolar) visor.scrollIntoView({block: 'nearest', behavior: 'smooth'});
+  else { const el = document.querySelector(`.card[data-id="${id}"]`); el && el.scrollIntoView({block: 'nearest', behavior: 'smooth'}) }
+}
+document.addEventListener('click', e => {
+  const t = e.target;
+  const vb = t.closest('#vers button'); if (vb) { if (+vb.dataset.v !== S.view) { sel = null; mostrar(+vb.dataset.v) } return }
+  const qb = t.closest('#strip button'); if (qb) { if (compondo()) return; sel = null; mostrar(S.view, +qb.dataset.q); return }
+  if (t.closest('#bCmp')) { comparar = !comparar; cortina = .5; return render() }
+  if (t.closest('#bAlt')) { cortina = cortina > .5 ? 0 : 1; return render() }
+  if (t.closest('#bSeg')) { guiaSeg = !guiaSeg; return render() }
+  if (t.closest('#bTer')) { guiaTer = !guiaTer; return render() }
+  if (t.closest('#bFit')) { ajustar(); return render() }
+  const ap = t.closest('#aprT');
+  if (ap) { if (!ap.dataset.sure) { ap.dataset.sure = 1; ap.textContent = `Confirmar e avisar o ${S.agente}`; return }
+    ap.disabled = true; ap.textContent = 'Aprovando…'; return api('aprovar_tudo').then(() => toast('Peça aprovada'), e => { falhou(e); render() }) }
+  const b = t.closest('[data-go],[data-edit],[data-del],[data-ok],[data-reopen],.card'); if (!b) return;
+  const d = b.dataset;
+  if (d.edit) return openComposer(byId(d.edit));
+  if (d.del) { if (b.dataset.sure) api('apagar', {id: d.del}).catch(falhou); else { b.dataset.sure = 1; b.classList.add('sure'); b.textContent = 'Apagar?' } return }
+  if (d.ok) return api('aprovar', {id: d.ok}).then(() => toast('Aprovado'), falhou);
+  if (d.reopen) return openComposer(byId(d.reopen), true);
+  focar(d.go || d.id);
+});
+document.addEventListener('keydown', e => {
+  if (e.target.matches('textarea,input') || $('.scrim.open')) { if (e.key === 'Escape') closeSheets(); return }
+  if (document.body.classList.contains('compacto')) return;
+  const n = quadros(S.view).length;
+  if (e.key === 'ArrowLeft' && S.q > 1) { sel = null; mostrar(S.view, S.q - 1) }
+  else if (e.key === 'ArrowRight' && S.q < n) { sel = null; mostrar(S.view, S.q + 1) }
+  else if ((e.key === 'c' || e.key === 'C') && podeComentar()) { e.preventDefault(); openComposer() }
+});
+
+/* ---------- comentar ---------- */
+let editing = null, strokes = [], pin = null, color = '#ff4d5e', tool = 'ponto', cur = null, reopenMode = false;
+const compondo = () => document.body.classList.contains('compondo');
+function ferramenta(k) { tool = k; document.querySelectorAll('.tk[data-k]').forEach(x => x.classList.toggle('on', x.dataset.k === k)) }
+function openComposer(c = null, reopen = false) {
+  editing = c; reopenMode = reopen; comparar = false;
+  if (c) { sel = c.id; if (c.q !== S.q || S.view !== last()) mostrar(last(), c.q) }
+  const re = reopen || (c && c.status === 'reaberto');
+  strokes = c ? JSON.parse(JSON.stringify(c.strokes)) : []; pin = c && c.x != null ? [c.x, c.y] : null;
+  $('#cTxt').value = c ? (re ? (reopen && c.status !== 'reaberto' ? '' : c.reaberto || '') : c.texto) : '';
+  $('#cTxt').placeholder = re ? 'Por que reabrir? O que ainda falta?' : 'O que mudar aqui?';
+  const Q = quadros(S.view).length;
+  $('#cTit').textContent = (re ? 'Reabrir ' + num(c) : c ? 'Editar ' + num(c) : 'Novo') + (Q > 1 ? ` · imagem ${S.q}` : '');
+  ferramenta(pin || strokes.length ? 'livre' : 'ponto');
+  document.body.classList.add('compondo'); $('#compS').classList.add('open'); render();
+  visor.scrollIntoView({block: 'nearest', behavior: 'smooth'});
+}
+$('#add').onclick = () => openComposer();
+document.querySelectorAll('.sw').forEach(b => b.onclick = () => { color = b.dataset.c; document.querySelectorAll('.sw').forEach(x => x.classList.toggle('on', x === b)) });
+document.querySelectorAll('.tk[data-k]').forEach(b => b.onclick = () => ferramenta(b.dataset.k));
+$('#dUndo').onclick = () => { if (strokes.length) strokes.pop(); else pin = null; desenhar() };
+function closeSheets() { pararEnvio(); document.querySelectorAll('.scrim').forEach(s => s.classList.remove('open')); document.body.classList.remove('compondo'); strokes = []; pin = null; cur = null; editing = null; render() }
+$('#cCancel').onclick = closeSheets;
+async function composto(src, st, p) { // a imagem em alta com o desenho e o ponto: é o que o agente lê
+  const im = new Image(); im.crossOrigin = 'anonymous'; im.src = src; await im.decode();
+  const c = document.createElement('canvas'), x = c.getContext('2d'), W = c.width = im.naturalWidth, H = c.height = im.naturalHeight;
+  x.drawImage(im, 0, 0); riscar(x, st, W, H);
+  if (p) { const r = Math.max(W, H) * .018; x.beginPath(); x.arc(p[0] * W, p[1] * H, r, 0, 7); x.lineWidth = r * .45; x.strokeStyle = '#ff4d5e'; x.stroke();
+    x.beginPath(); x.arc(p[0] * W, p[1] * H, r * .25, 0, 7); x.fillStyle = '#ff4d5e'; x.fill() }
+  return c.toDataURL('image/jpeg', .9);
+}
+$('#cSave').onclick = async () => {
+  const texto = $('#cTxt').value.trim(), b = $('#cSave');
+  if (!texto && !strokes.length && !pin) return toast('Escreva, marque ou desenhe algo');
+  const d = {texto, strokes, v: S.view, q: S.q, x: pin ? pin[0] : null, y: pin ? pin[1] : null};
+  if (editing) { d.id = editing.id; if (reopenMode) d.reabrir = true }
+  b.disabled = true; b.textContent = 'Salvando…';
+  try {
+    if (strokes.length || pin) d.img = await composto(tela(S.view, S.q), strokes, pin).catch(() => null);
+    await api('salvar', d); closeSheets(); toast('Apontamento salvo');
+  } catch (e) { falhou(e) } finally { b.disabled = false; b.textContent = 'Salvar' }
+};
+$('#send').onclick = () => {
+  const L = pending().sort((a, b) => a.q - b.q || num(a) - num(b)), multi = quadros(last()).length > 1;
+  abrirEnvio(L, c => `<div class="sl"><b>${num(c)}${multi ? ' · img ' + c.q : ''}</b><span>${esc(c.status === 'reaberto' ? 'Reaberto: ' + (c.reaberto || '') : c.texto) || '(sem texto)'}${c.strokes.length ? ' ✏️' : ''}${c.x != null ? ' 📍' : ''}</span></div>`, S.agente);
+};
+
+/* ---------- capa na conversa e abertura ---------- */
+function fecharRevisao() { closeSheets(); sel = null; comparar = false; document.body.classList.add('compacto'); render() }
+document.body.classList.add('compacto');
+$('#tiles').innerHTML = `<img alt="" src="${BASE}capa.jpg">`; $('#tiles').className = 'tiles um';
+const abrir = () => { document.body.classList.remove('compacto'); medir(); render(); carregar(); document.body.scrollIntoView({block: 'start'}) };
+$('#rev').onclick = abrir;
+$('#fechar').onclick = fecharRevisao;
+// Na conversa o cartão nasce baixo. Aberto em tela cheia (iPhone), no painel lateral ou em tela cheia (Mac): vai direto para a revisão.
+if (innerHeight >= 600) abrir(); else carregar();
+// o que o agente fizer aparece sozinho (nova versão, corrigidos)
+setInterval(() => { if (!document.hidden && !document.body.classList.contains('compacto') && !document.querySelector('.scrim.open')) carregar() }, 30000);
+</script>
+</body>
+</html>
