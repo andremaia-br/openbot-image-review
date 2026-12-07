@@ -156,7 +156,8 @@ def a_salvar(r, d, quem):
     imagens(r, c, d.get('img'))
 
 
-ACOES = {'salvar': a_salvar, 'apagar': N.apagar, 'enviar': N.enviar, 'aprovar': N.aprovar, 'aprovar_tudo': N.aprovar_tudo}
+ACOES = {'salvar': a_salvar, 'apagar': N.apagar, 'enviar': N.enviar, 'aprovar': N.aprovar, 'aprovar_tudo': N.aprovar_tudo,
+         'convidar': N.convidar, 'revogar': N.revogar}
 CAMPOS = ('q', 'x', 'y', 'area', 'cor')
 
 

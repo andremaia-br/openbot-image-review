@@ -148,7 +148,7 @@ Use os mesmos valores no servidor e no comando dos agentes.
 |---|---|
 | `nova IMG... --titulo T --agente ID --nome NOME --rotina ID --revisor NOME [--onde ONDE]` | Cria a revisão e imprime o cartão |
 | `cartao ID [--para NOME]` | Imprime o cartão de novo; com `--para`, cria o cartão de outro revisor |
-| `link ID --para NOME [--revogar]` | Link público para alguém de fora do OpenBot revisar no navegador; o Enviar dessa pessoa avisa o agente. `--revogar` corta o acesso na hora |
+| `link ID --para NOME [--revogar]` | O mesmo que o botão "Revisores de fora" do cartão do revisor principal: link público para alguém de fora do OpenBot revisar no navegador; o Enviar dessa pessoa avisa o agente. `--revogar` corta o acesso na hora |
 | `ler ID [--json]` | Lista os apontamentos enviados: imagem, ponto, cor, desenho, texto, recorte e caminhos |
 | `versao ID IMG... [--nota TEXTO]` | Manda a próxima versão (v2, v3…), sempre o conjunto inteiro, na ordem |
 | `corrigido ID AP "o que mudou" [--quadro N]` | Marca um apontamento como corrigido; `--quadro` se a ordem das imagens mudou |

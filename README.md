@@ -148,7 +148,7 @@ Set the same values for the server and for the agents' command.
 |---|---|
 | `nova IMG... --titulo T --agente ID --nome NAME --rotina ID --revisor NAME [--onde WHERE]` | Creates a review and prints the card |
 | `cartao ID [--para NAME]` | Prints the card again; with `--para`, creates another reviewer's card |
-| `link ID --para NAME [--revogar]` | Public link for someone outside OpenBot to review in a browser; their Send wakes the agent. `--revogar` cuts access at once |
+| `link ID --para NAME [--revogar]` | Same as the "Revisores de fora" button on the main reviewer's card: public link for someone outside OpenBot to review in a browser; their Send wakes the agent. `--revogar` cuts access at once |
 | `ler ID [--json]` | Lists the sent notes: image, point, color, drawing, text, crop and image paths |
 | `versao ID IMG... [--nota TEXT]` | Uploads the next version (v2, v3…), always the whole set, in order |
 | `corrigido ID NOTE "what changed" [--quadro N]` | Marks a note as fixed; `--quadro` if the image order changed |

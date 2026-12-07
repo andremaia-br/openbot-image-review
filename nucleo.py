@@ -310,11 +310,48 @@ def corrigido(rid, aid, nota, pos=None):
     mudar(revisao(rid)['id'], fn)
 
 
+# ---------- links públicos (revisores de fora do OpenBot) ----------
+# Só o revisor principal convida e revoga, pelo cartão ou pelo agente (`link`). A chave nasce só nesse pedido.
+
+def convidar(r, d, quem):
+    aberta(r)
+    if quem != r['revisor']:
+        raise Erro('Só o revisor principal convida.')
+    nome = ' '.join(str(d.get('nome') or '').split())[:60]
+    if not nome:
+        raise Erro('Escreva o nome de quem vai revisar.')
+    links = r.setdefault('links', [])
+    if nome in links:
+        return
+    if nome in r['revisores'].values():
+        raise Erro(f'{nome} já revisa por dentro do OpenBot; use outro nome.')
+    r['revisores'][secrets.token_urlsafe(24)] = nome
+    links.append(nome)
+
+
+def revogar(r, d, quem):
+    if quem != r['revisor']:
+        raise Erro('Só o revisor principal revoga.')
+    nome = d.get('nome')
+    if nome not in r.get('links', []):
+        raise Erro(f'{nome} não tem link público nesta revisão.')
+    for k in [k for k, n in r['revisores'].items() if n == nome]:
+        del r['revisores'][k]
+    r['links'].remove(nome)
+
+
+def link(r, nome):
+    return f"{C['url']}{chave_de(r, nome)}/"
+
+
 def estado(r, quem, campos=()):
     base = ('id', 'v', 'texto', 'autor', 'de', 'strokes', 'status', 'nota', 'reaberto', 'atualizado')
-    return {'titulo': r['titulo'], 'agente': r['agente_nome'], 'eu': quem, 'status': r['status'], 'aprovada_em': r.get('aprovada_em'),
-            'versoes': [{k: v.get(k) for k in ('n', 'meta', 'nota')} for v in r['versoes']],
-            'apontamentos': [{k: c.get(k) for k in base + tuple(campos)} for c in r['apontamentos']]}
+    e = {'titulo': r['titulo'], 'agente': r['agente_nome'], 'eu': quem, 'status': r['status'], 'aprovada_em': r.get('aprovada_em'),
+         'versoes': [{k: v.get(k) for k in ('n', 'meta', 'nota')} for v in r['versoes']],
+         'apontamentos': [{k: c.get(k) for k in base + tuple(campos)} for c in r['apontamentos']]}
+    if quem == r['revisor'] and C.get('url'):  # os links só aparecem para o revisor principal
+        e['convites'] = [{'nome': n, 'url': link(r, n)} for n in r.get('links', [])]
+    return e
 
 
 # ---------- texto para o agente ----------
@@ -495,37 +532,25 @@ def cartao(r, quem=None):
     return tela(f"{C['url']}{chave_de(r, quem)}/")
 
 
-def com_revisor(rid, nome, link=False):
-    """Garante a chave de `nome` (e o marca como revisor de fora, se for pelo link público)."""
-    def fn(r):
-        if nome not in r['revisores'].values():
-            r['revisores'][secrets.token_urlsafe(24)] = nome
-        if link and nome != r['revisor'] and nome not in r.setdefault('links', []):
-            r['links'].append(nome)
-    return mudar(revisao(rid)['id'], fn)
-
-
 def cmd_cartao(a):
     """Imprime o cartão de um revisor; com --para NOME, cria a chave dessa pessoa se ela ainda não tiver."""
-    print(cartao(com_revisor(a.id, a.para) if a.para else revisao(a.id), a.para))
+    if a.para:
+        def fn(r):
+            if a.para not in r['revisores'].values():
+                r['revisores'][secrets.token_urlsafe(24)] = a.para
+        r = mudar(revisao(a.id)['id'], fn)
+    else:
+        r = revisao(a.id)
+    print(cartao(r, a.para))
 
 
 def cmd_link(a):
-    """Link público de um revisor de fora do OpenBot; --revogar corta o acesso dele na hora."""
+    """Link público de um revisor de fora do OpenBot, a pedido do revisor principal; --revogar corta o acesso na hora."""
+    acao = revogar if a.revogar else convidar
+    r = mudar(revisao(a.id)['id'], lambda r: acao(r, {'nome': a.para}, r['revisor']))
     if a.revogar:
-        def fn(r):
-            if a.para == r['revisor']:
-                raise Erro(f'{a.para} é o revisor principal; esse link não pode ser revogado.')
-            ks = [k for k, n in r['revisores'].items() if n == a.para]
-            if not ks:
-                raise Erro(f'{a.para} não tem link nesta revisão.')
-            for k in ks:
-                del r['revisores'][k]
-            r['links'] = [n for n in r.get('links', []) if n != a.para]
-        mudar(revisao(a.id)['id'], fn)
         return print(f'Link de {a.para} revogado. Os comentários que essa pessoa já enviou continuam na revisão.')
-    r = com_revisor(a.id, a.para, link=True)
-    print(f"{C['url']}{chave_de(r, a.para)}/")
+    print(link(r, ' '.join(a.para.split())[:60]))
 
 
 def cmd_ajustar(a):

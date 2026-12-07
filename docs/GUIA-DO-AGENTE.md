@@ -41,6 +41,6 @@ O comando imprime um HTML pequeno. Poste esse HTML com `openbot.html_render` na 
 ## Regras
 
 - O link do cartão contém uma chave secreta. Não o mande fora do OpenBot.
-- Link público (`revisao-imagem link`): só gere quando o revisor principal pedir, um por pessoa, com o nome dela. Quem tiver o link pode comentar, aprovar itens e aprovar a peça. Você não fala com essa pessoa: o aviso diz que veio do link público, você corrige, manda a versão e posta o cartão onde `--onde` indica, para o revisor principal acompanhar; a pessoa vê a nova versão no mesmo link. Revogue quando a revisão acabar.
+- Link público: o revisor principal gera e revoga os links no próprio cartão ("Revisores de fora"). Você só usa `revisao-imagem link` quando ele pedir, um por pessoa, com o nome dela. Quem tiver o link pode comentar, aprovar itens e aprovar a peça. Você não fala com essa pessoa: o aviso diz que veio do link público, você corrige, manda a versão e posta o cartão onde `--onde` indica, para o revisor principal acompanhar; a pessoa vê a nova versão no mesmo link. Revogue quando a revisão acabar.
 - Formatos: PNG, JPG, WebP, GIF (primeiro quadro), BMP e TIFF. O cartão mostra uma cópia em JPG de até 2560 px; transparência aparece sobre cinza. O original fica guardado.
 - Depois que o revisor aprova a peça, entregue o original do jeito combinado com o revisor.

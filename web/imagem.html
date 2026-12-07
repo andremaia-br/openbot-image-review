@@ -92,6 +92,12 @@ body.compacto header,body.compacto main{display:none!important}
 body.compacto #rev{display:block}
 body.fechada #add,body.fechada #send{display:none}
 @media (pointer:fine){body:not(.pagina) header{padding-right:150px}}
+.conv{margin-top:18px;padding-top:4px;border-top:1px solid var(--line)}
+.conv input{width:100%;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--panel2);color:var(--tx);font:inherit;font-size:16px}
+.conv input:focus{outline:2px solid var(--ac);border-color:transparent}
+.convf{display:flex;gap:8px;margin-top:8px}.convf input{flex:1;min-width:0}
+.cv{padding:10px;border-radius:12px;background:var(--panel);margin-bottom:8px}.cv input{margin-top:6px;font-size:13px;color:var(--mut)}
+body.fechada .convf{display:none}
 body.pagina{background:var(--bg)}body.pagina #fechar{display:none}
 body.pagina header{position:sticky;top:0;z-index:5}
 @media (max-width:440px){.seg button{padding:6px 9px}.btn{padding:0 11px}}
@@ -136,6 +142,12 @@ body.pagina header{position:sticky;top:0;z-index:5}
     <div id="alldone"></div>
     <div class="lh"><h2>Apontamentos</h2><span class="mut" id="cnt"></span></div>
     <div id="cards"></div>
+    <div class="conv" id="conv" hidden>
+      <div class="lh"><h2>Revisores de fora</h2></div>
+      <p class="dica">Gere um link para quem não usa o OpenBot. A pessoa revisa no navegador, e o Enviar dela avisa o agente. Só você vê esta parte.</p>
+      <div id="convL"></div>
+      <div class="convf"><input id="convN" placeholder="Nome de quem vai revisar" maxlength="60" autocomplete="off"><button class="btn pri" id="convB">Gerar link</button></div>
+    </div>
   </div></section>
 </main>
 <script>
@@ -276,9 +288,31 @@ cv.addEventListener('wheel', e => { e.preventDefault(); const [sx, sy] = ponto(e
 function aplicar(e) {
   const antes = last();
   Object.assign(S, {titulo: e.titulo, agente: e.agente, eu: e.eu, status: e.status, aprovada_em: e.aprovada_em, versoes: e.versoes, list: e.apontamentos});
+  convites(e.convites);
   if (!S.view || (last() > antes && S.view === antes)) mostrar(last()); // a versão nova chegou: vai para ela
   else render();
 }
+
+/* ---------- links públicos: só o revisor principal recebe `convites` do servidor ---------- */
+function convites(L) {
+  $('#conv').hidden = !L;
+  if (!L) return;
+  const k = JSON.stringify(L); if ($('#convL').dataset.k === k) return; $('#convL').dataset.k = k;
+  $('#convL').innerHTML = L.map((c, i) => `<div class="cv"><b>${esc(c.nome)}</b><input readonly value="${esc(c.url)}" id="cvU${i}">
+    <div class="acts"><button class="btn" data-copiar="${i}">Copiar link</button><button class="btn red" data-revogar="${esc(c.nome)}">Revogar</button></div></div>`).join('');
+}
+async function copiar(inp) {
+  try { await navigator.clipboard.writeText(inp.value); toast('Link copiado') }
+  catch { inp.focus(); inp.setSelectionRange(0, inp.value.length); toast('Selecione e copie o link') }
+}
+function convidar() {
+  const nome = $('#convN').value.trim(), b = $('#convB');
+  if (!nome) return toast('Escreva o nome de quem vai revisar');
+  b.disabled = true;
+  api('convidar', {nome}).then(() => { $('#convN').value = ''; toast('Link criado. Copie e mande à pessoa.') }, falhou).finally(() => b.disabled = false);
+}
+$('#convB').onclick = convidar;
+$('#convN').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); convidar() } };
 
 /* ---------- lista e barra ---------- */
 function render() {
@@ -353,6 +387,10 @@ document.addEventListener('click', e => {
   const ap = t.closest('#aprT');
   if (ap) { if (!ap.dataset.sure) { ap.dataset.sure = 1; ap.textContent = `Confirmar e avisar o ${S.agente}`; return }
     ap.disabled = true; ap.textContent = 'Aprovando…'; return api('aprovar_tudo').then(() => toast('Peça aprovada'), e => { falhou(e); render() }) }
+  const cp = t.closest('[data-copiar]'); if (cp) return copiar($('#cvU' + cp.dataset.copiar));
+  const rv = t.closest('[data-revogar]');
+  if (rv) { if (!rv.dataset.sure) { rv.dataset.sure = 1; rv.textContent = 'Revogar? Toque de novo'; return }
+    rv.disabled = true; return api('revogar', {nome: rv.dataset.revogar}).then(() => toast('Link revogado'), falhou) }
   const b = t.closest('[data-go],[data-edit],[data-del],[data-ok],[data-reopen],.card'); if (!b) return;
   const d = b.dataset;
   if (d.edit) return openComposer(byId(d.edit));
