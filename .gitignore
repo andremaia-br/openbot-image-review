@@ -1,0 +1,6 @@
+__pycache__/
+*.pyc
+*.log
+teste/
+# plano interno (nomes de agentes e caminhos da VPS)
+PLANO.md
