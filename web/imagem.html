@@ -91,7 +91,9 @@ textarea:focus{outline:2px solid var(--ac);border-color:transparent}
 body.compacto header,body.compacto main{display:none!important}
 body.compacto #rev{display:block}
 body.fechada #add,body.fechada #send{display:none}
-@media (pointer:fine){header{padding-right:150px}}
+@media (pointer:fine){body:not(.pagina) header{padding-right:150px}}
+body.pagina{background:var(--bg)}body.pagina #fechar{display:none}
+body.pagina header{position:sticky;top:0;z-index:5}
 @media (max-width:440px){.seg button{padding:6px 9px}.btn{padding:0 11px}}
 @media (min-width:900px){
   main{grid-template-columns:minmax(0,1fr) 400px;align-items:stretch}
@@ -137,6 +139,8 @@ body.fechada #add,body.fechada #send{display:none}
   </div></section>
 </main>
 <script>
+// No link público (fora do OpenBot) a tela é a página inteira: abre direto e não tem capa nem ✕.
+const PAGINA = !!window.REVISAO.pagina;
 const S = {view: 0, q: 1, versoes: [], list: [], titulo: '', agente: 'agente', eu: '', status: 'aberta'};
 let sel = null, comparar = false, cortina = .5, guiaSeg = false, guiaTer = false;
 const last = () => S.versoes.length ? S.versoes[S.versoes.length - 1].n : 0;
@@ -283,7 +287,7 @@ function render() {
   $('#revT').textContent = $('#tit').textContent = S.titulo;
   const nQ = quadros(last()).length, info = [S.agente, last() > 1 ? 'v' + last() : '', nQ > 1 ? nQ + ' imagens' : '',
     fechada() ? 'aprovada' : S.list.length ? `${S.list.length} apontamento${S.list.length > 1 ? 's' : ''}` : ''].filter(Boolean).join(' · ');
-  $('#revInfo').textContent = info; $('#sub').textContent = [S.agente, multi ? `imagem ${S.q} de ${Q.length}` : '', Q[S.q - 1] ? `${Q[S.q - 1].w}×${Q[S.q - 1].h}` : ''].filter(Boolean).join(' · ');
+  $('#revInfo').textContent = info; $('#sub').textContent = [PAGINA && S.eu ? 'você: ' + S.eu : S.agente, multi ? `imagem ${S.q} de ${Q.length}` : '', Q[S.q - 1] ? `${Q[S.q - 1].w}×${Q[S.q - 1].h}` : ''].filter(Boolean).join(' · ');
   const tiles = quadros(last()).slice(0, 3);
   if (tiles.length && $('#tiles').dataset.v !== String(last())) { $('#tiles').dataset.v = last(); $('#tiles').className = 'tiles' + (tiles.length === 1 ? ' um' : ''); $('#tiles').innerHTML = tiles.map((_, i) => `<img alt="" src="${BASE}v${last()}/${i + 1}-mini.jpg">`).join('') }
   document.body.classList.toggle('fechada', fechada());
@@ -414,14 +418,17 @@ $('#send').onclick = () => {
 };
 
 /* ---------- capa na conversa e abertura ---------- */
-function fecharRevisao() { closeSheets(); sel = null; comparar = false; document.body.classList.add('compacto'); render() }
-document.body.classList.add('compacto');
-$('#tiles').innerHTML = `<img alt="" src="${BASE}capa.jpg">`; $('#tiles').className = 'tiles um';
+function fecharRevisao() { closeSheets(); sel = null; comparar = false; if (!PAGINA) document.body.classList.add('compacto'); render() }
 const abrir = () => { document.body.classList.remove('compacto'); medir(); render(); carregar(); document.body.scrollIntoView({block: 'start'}) };
-$('#rev').onclick = abrir;
 $('#fechar').onclick = fecharRevisao;
-// Na conversa o cartão nasce baixo. Aberto em tela cheia (iPhone), no painel lateral ou em tela cheia (Mac): vai direto para a revisão.
-if (innerHeight >= 600) abrir(); else carregar();
+if (PAGINA) { document.body.classList.add('pagina'); abrir() }
+else {
+  document.body.classList.add('compacto');
+  $('#tiles').innerHTML = `<img alt="" src="${BASE}capa.jpg">`; $('#tiles').className = 'tiles um';
+  $('#rev').onclick = abrir;
+  // Na conversa o cartão nasce baixo. Aberto em tela cheia (iPhone), no painel lateral ou em tela cheia (Mac): vai direto para a revisão.
+  if (innerHeight >= 600) abrir(); else carregar();
+}
 // o que o agente fizer aparece sozinho (nova versão, corrigidos)
 setInterval(() => { if (!document.hidden && !document.body.classList.contains('compacto') && !document.querySelector('.scrim.open')) carregar() }, 30000);
 </script>

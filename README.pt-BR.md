@@ -148,6 +148,7 @@ Use os mesmos valores no servidor e no comando dos agentes.
 |---|---|
 | `nova IMG... --titulo T --agente ID --nome NOME --rotina ID --revisor NOME [--onde ONDE]` | Cria a revisão e imprime o cartão |
 | `cartao ID [--para NOME]` | Imprime o cartão de novo; com `--para`, cria o cartão de outro revisor |
+| `link ID --para NOME [--revogar]` | Link público para alguém de fora do OpenBot revisar no navegador; o Enviar dessa pessoa avisa o agente. `--revogar` corta o acesso na hora |
 | `ler ID [--json]` | Lista os apontamentos enviados: imagem, ponto, cor, desenho, texto, recorte e caminhos |
 | `versao ID IMG... [--nota TEXTO]` | Manda a próxima versão (v2, v3…), sempre o conjunto inteiro, na ordem |
 | `corrigido ID AP "o que mudou" [--quadro N]` | Marca um apontamento como corrigido; `--quadro` se a ordem das imagens mudou |
@@ -159,7 +160,7 @@ Formatos: PNG, JPG, WebP, GIF (primeiro quadro), BMP e TIFF. A transparência ap
 
 ## Segurança
 
-- Todo endereço exige a chave aleatória de um revisor; sem ela, o servidor responde 404. Quem tem o link pode abrir e comentar a revisão, então mantenha os links dos cartões dentro do OpenBot.
+- Todo endereço exige a chave aleatória de um revisor; sem ela, o servidor responde 404. Quem tem o link pode abrir e comentar a revisão, então mantenha os links dos cartões dentro do OpenBot. Para alguém de fora, gere um link próprio com `link` e revogue-o quando a revisão acabar; a página pública pede aos buscadores que não a indexem.
 - O servidor escuta só em `127.0.0.1`, atrás do proxy reverso, e só grava na pasta de dados.
 - Os desenhos enviados são JPEGs conferidos, de até 8 MB; cada pedido tem no máximo 12 MB.
 

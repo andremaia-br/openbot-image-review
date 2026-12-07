@@ -19,6 +19,8 @@ Passe o ID da rotina em `--rotina` ao criar cada revisão, ou depois com `revisa
 | `revisao-imagem nova IMG1 [IMG2...] --titulo "T" --agente SEU_ID --nome "Seu nome" --rotina ID --onde "canal #x" --revisor "Nome do revisor"` | Cria a revisão e imprime o cartão em HTML |
 | `revisao-imagem cartao ID` | Imprime o cartão de novo |
 | `revisao-imagem cartao ID --para "Nome"` | Cria o cartão de outra pessoa que vai revisar; cada comentário sai com o nome de quem fez |
+| `revisao-imagem link ID --para "Nome"` | Link público para alguém de fora do OpenBot (cliente, coordenação): abre a revisão no navegador, e o Enviar dessa pessoa dispara a sua rotina como o do revisor principal |
+| `revisao-imagem link ID --para "Nome" --revogar` | Corta o acesso desse link na hora; os comentários já enviados ficam |
 | `revisao-imagem ler ID` (ou `--json`) | Lista os apontamentos enviados: quadro, ponto em px, cor, desenho, texto, recorte e imagem |
 | `revisao-imagem versao ID IMG1 [IMG2...] [--nota "..."]` | Manda a nova versão (v2, v3…), sempre com o conjunto inteiro, na ordem |
 | `revisao-imagem corrigido ID AP "o que mudou" [--quadro N]` | Marca um apontamento como corrigido. Use `--quadro` se a ordem das imagens mudou |
@@ -39,5 +41,6 @@ O comando imprime um HTML pequeno. Poste esse HTML com `openbot.html_render` na 
 ## Regras
 
 - O link do cartão contém uma chave secreta. Não o mande fora do OpenBot.
+- Link público (`revisao-imagem link`): só gere quando o revisor principal pedir, um por pessoa, com o nome dela. Quem tiver o link pode comentar, aprovar itens e aprovar a peça. Você não fala com essa pessoa: o aviso diz que veio do link público, você corrige, manda a versão e posta o cartão onde `--onde` indica, para o revisor principal acompanhar; a pessoa vê a nova versão no mesmo link. Revogue quando a revisão acabar.
 - Formatos: PNG, JPG, WebP, GIF (primeiro quadro), BMP e TIFF. O cartão mostra uma cópia em JPG de até 2560 px; transparência aparece sobre cinza. O original fica guardado.
 - Depois que o revisor aprova a peça, entregue o original do jeito combinado com o revisor.

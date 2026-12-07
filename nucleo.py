@@ -4,7 +4,7 @@ Cada revisão é uma pasta DADOS/<id>/ com revisao.json (estado), v<n>/ (versõe
 O cartão só abre com uma chave no caminho (https://.../<chave>/...); cada chave é de um revisor, que assina o que faz.
 Um tipo de revisão (imagem, vídeo) chama `configurar` e monta as próprias ações e comandos com estas peças.
 """
-import base64, contextlib, fcntl, json, os, re, secrets, sys, threading, time, unicodedata, urllib.error, urllib.request
+import base64, contextlib, fcntl, html, json, os, re, secrets, sys, threading, time, unicodedata, urllib.error, urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 AUTOMACAO = os.environ.get('REVISAO_AUTOMACAO', os.path.expanduser('~/.config/OpenBot/automation'))
@@ -77,20 +77,28 @@ def ids():
     return sorted(os.listdir(C['dados'])) if os.path.isdir(C['dados']) else []
 
 
-_chaves = {}
+_chaves = {}  # chave -> id da revisão
+
+
+def revisores(rid):
+    with contextlib.suppress(OSError, ValueError, KeyError):
+        return ler_rev(rid)['revisores']
+    return {}
 
 
 def por_chave(chave):
-    """(id da revisão, nome do revisor) de uma chave, ou (None, None)."""
+    """(id da revisão, nome do revisor) de uma chave, ou (None, None). Uma chave revogada deixa de valer na hora."""
     if not CHAVE.fullmatch(chave):
         return None, None
-    if chave not in _chaves or not os.path.isdir(pasta(_chaves[chave][0])):
+    rid = _chaves.get(chave)
+    if not rid or chave not in revisores(rid):
         _chaves.clear()
         for d in ids():
-            with contextlib.suppress(OSError, ValueError, KeyError):
-                for k, nome in ler_rev(d)['revisores'].items():
-                    _chaves[k] = (d, nome)
-    return _chaves.get(chave, (None, None))
+            for k in revisores(d):
+                _chaves[k] = d
+        rid = _chaves.get(chave)
+    nome = revisores(rid).get(chave) if rid else None
+    return (rid, nome) if nome else (None, None)
 
 
 def nova_pasta(titulo):
@@ -259,8 +267,10 @@ def enviar(r, d, quem):
     if not L:
         raise Erro('Não há apontamentos seus para enviar.')
     re_ = sum(c['status'] == 'reaberto' for c in L)
+    fora = (f"\n{quem} revisa pelo link público, fora do OpenBot: não há conversa com essa pessoa; "
+            f"a nova versão aparece no mesmo link quando você mandar.") if quem in r.get('links', []) else ''
     acordar(r, f"{C['rotulo']} \"{r['titulo']}\" (id {r['id']}): {quem} enviou {len(L)} apontamento(s) sobre a v{ultima(r)}"
-               + (f", {re_} reaberto(s)" if re_ else '') + '.' + rodape(r))
+               + (f", {re_} reaberto(s)" if re_ else '') + '.' + fora + rodape(r))
     for c in L:
         re1 = c['status'] == 'reaberto'
         c['historico'].append({'em': agora(), 'quem': quem, 'acao': 'reabriu' if re1 else 'enviou', 'v': c['v'],
@@ -404,12 +414,15 @@ def servidor(host, porta, rotas, acoes, campos=()):
             rid, quem = por_chave(chave)
             if not rid:
                 self.corpo(404, b'')
+            self.chave = chave
             return rid, quem, resto
 
         def do_GET(self):
             rid, quem, p = self.rota()
             if not rid:
                 return
+            if p == '':  # o link público: a tela inteira, fora do chat
+                return self.corpo(200, tela(f"{C['url']}{self.chave}/", ler_rev(rid)['titulo']).encode(), 'text/html; charset=utf-8')
             if p == 'app.js':
                 return self.arquivo(os.path.join(C['web'], 'app.js'), 'no-cache')
             r = ler_rev(rid)
@@ -458,29 +471,61 @@ def servidor(host, porta, rotas, acoes, campos=()):
 
 # ---------- cartão e comandos comuns ----------
 
-def cartao(r, quem=None):
-    """HTML pequeno para o openbot.html_render: carrega a tela do servidor com a chave do revisor."""
+def tela(base, titulo=None):
+    """HTML que carrega a tela do servidor: o cartão do chat (sem título) ou a página do link público (com título)."""
+    pagina = titulo is not None
+    extra = (f'<title>{html.escape(titulo)} · Revisão</title><meta name="robots" content="noindex,nofollow">'
+             '<meta name="referrer" content="no-referrer"><style>html,body{background:#0f1115;color:#e8eaf0}</style>') if pagina else ''
+    return ('<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,'
+            f'maximum-scale=1,user-scalable=no">{extra}</head><body><p style="opacity:.6">Carregando a revisão…</p>'
+            f"<script>window.REVISAO={{base:'{base}',pagina:{'true' if pagina else 'false'}}}</script><script src=\"{base}app.js\"></script></body></html>")
+
+
+def chave_de(r, quem):
     if not C.get('url'):
         raise Erro('Falta REVISAO_URL (endereço público do servidor, terminado em /).')
     chave = next((k for k, n in r['revisores'].items() if n == (quem or r['revisor'])), None)
     if not chave:
         raise Erro(f"{quem} não é revisor desta revisão (use: {C['cmd']} cartao {r['id']} --para \"{quem}\").")
-    base = f"{C['url']}{chave}/"
-    return ('<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,'
-            'maximum-scale=1,user-scalable=no"></head><body><p style="opacity:.6">Carregando a revisão…</p>'
-            f"<script>window.REVISAO={{base:'{base}'}}</script><script src=\"{base}app.js\"></script></body></html>")
+    return chave
+
+
+def cartao(r, quem=None):
+    """HTML pequeno para o openbot.html_render: carrega a tela do servidor com a chave do revisor."""
+    return tela(f"{C['url']}{chave_de(r, quem)}/")
+
+
+def com_revisor(rid, nome, link=False):
+    """Garante a chave de `nome` (e o marca como revisor de fora, se for pelo link público)."""
+    def fn(r):
+        if nome not in r['revisores'].values():
+            r['revisores'][secrets.token_urlsafe(24)] = nome
+        if link and nome != r['revisor'] and nome not in r.setdefault('links', []):
+            r['links'].append(nome)
+    return mudar(revisao(rid)['id'], fn)
 
 
 def cmd_cartao(a):
     """Imprime o cartão de um revisor; com --para NOME, cria a chave dessa pessoa se ela ainda não tiver."""
-    if a.para:
+    print(cartao(com_revisor(a.id, a.para) if a.para else revisao(a.id), a.para))
+
+
+def cmd_link(a):
+    """Link público de um revisor de fora do OpenBot; --revogar corta o acesso dele na hora."""
+    if a.revogar:
         def fn(r):
-            if a.para not in r['revisores'].values():
-                r['revisores'][secrets.token_urlsafe(24)] = a.para
-        r = mudar(revisao(a.id)['id'], fn)
-    else:
-        r = revisao(a.id)
-    print(cartao(r, a.para))
+            if a.para == r['revisor']:
+                raise Erro(f'{a.para} é o revisor principal; esse link não pode ser revogado.')
+            ks = [k for k, n in r['revisores'].items() if n == a.para]
+            if not ks:
+                raise Erro(f'{a.para} não tem link nesta revisão.')
+            for k in ks:
+                del r['revisores'][k]
+            r['links'] = [n for n in r.get('links', []) if n != a.para]
+        mudar(revisao(a.id)['id'], fn)
+        return print(f'Link de {a.para} revogado. Os comentários que essa pessoa já enviou continuam na revisão.')
+    r = com_revisor(a.id, a.para, link=True)
+    print(f"{C['url']}{chave_de(r, a.para)}/")
 
 
 def cmd_ajustar(a):
@@ -527,6 +572,11 @@ def comandos_comuns(s):
     x.add_argument('id')
     x.add_argument('--para', help='nome de outro revisor: cria a chave dele e imprime o cartão dele')
     x.set_defaults(f=cmd_cartao)
+    x = s.add_parser('link', help='link público para alguém de fora do OpenBot revisar; o Enviar dessa pessoa avisa você')
+    x.add_argument('id')
+    x.add_argument('--para', required=True, help='nome de quem vai revisar; cada comentário sai com esse nome')
+    x.add_argument('--revogar', action='store_true', help='corta o acesso desse link na hora')
+    x.set_defaults(f=cmd_link)
     x = s.add_parser('ajustar', help='muda título, rotina, onde ou o seu nome')
     x.add_argument('id')
     for k in ('titulo', 'rotina', 'onde', 'nome'):

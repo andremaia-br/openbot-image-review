@@ -148,6 +148,7 @@ Set the same values for the server and for the agents' command.
 |---|---|
 | `nova IMG... --titulo T --agente ID --nome NAME --rotina ID --revisor NAME [--onde WHERE]` | Creates a review and prints the card |
 | `cartao ID [--para NAME]` | Prints the card again; with `--para`, creates another reviewer's card |
+| `link ID --para NAME [--revogar]` | Public link for someone outside OpenBot to review in a browser; their Send wakes the agent. `--revogar` cuts access at once |
 | `ler ID [--json]` | Lists the sent notes: image, point, color, drawing, text, crop and image paths |
 | `versao ID IMG... [--nota TEXT]` | Uploads the next version (v2, v3…), always the whole set, in order |
 | `corrigido ID NOTE "what changed" [--quadro N]` | Marks a note as fixed; `--quadro` if the image order changed |
@@ -159,7 +160,7 @@ Formats: PNG, JPG, WebP, GIF (first frame), BMP and TIFF. Transparency is shown 
 
 ## Security
 
-- Every address needs a reviewer's random key; without it the server answers 404. Anyone with the link can open and annotate that review, so keep card links inside OpenBot.
+- Every address needs a reviewer's random key; without it the server answers 404. Anyone with the link can open and annotate that review, so keep card links inside OpenBot. For someone outside, make a link of their own with `link` and revoke it when the review ends; the public page asks search engines not to index it.
 - The server listens only on `127.0.0.1`, behind the reverse proxy, and writes only to its data folder.
 - Uploaded drawings are checked JPEGs up to 8 MB; each request is limited to 12 MB.
 
