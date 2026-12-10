@@ -146,13 +146,13 @@ Use os mesmos valores no servidor e no comando dos agentes.
 
 | Comando | O que faz |
 |---|---|
-| `nova IMG... --titulo T --agente ID --nome NOME --rotina ID --revisor NOME [--onde ONDE]` | Cria a revisão e imprime o cartão |
+| `nova IMG... --titulo T --agente ID --nome NOME --rotina ID --revisor NOME [--onde ONDE] [--canal ID_DO_CANAL]` | Cria a revisão e imprime o cartão. Com `--canal`, o aviso do Enviar volta para esse canal |
 | `cartao ID [--para NOME]` | Imprime o cartão de novo; com `--para`, cria o cartão de outro revisor |
 | `link ID --para NOME [--revogar]` | O mesmo que o botão "Revisores de fora" do cartão do revisor principal: link público para alguém de fora do OpenBot revisar no navegador; o Enviar dessa pessoa avisa o agente. `--revogar` corta o acesso na hora |
 | `ler ID [--json]` | Lista os apontamentos enviados: imagem, ponto, cor, desenho, texto, recorte e caminhos |
 | `versao ID IMG... [--nota TEXTO]` | Manda a próxima versão (v2, v3…), sempre o conjunto inteiro, na ordem |
 | `corrigido ID AP "o que mudou" [--quadro N]` | Marca um apontamento como corrigido; `--quadro` se a ordem das imagens mudou |
-| `ajustar ID [--titulo] [--rotina] [--onde] [--nome]` | Muda os dados da revisão |
+| `ajustar ID [--titulo] [--rotina] [--onde] [--canal] [--nome]` | Muda os dados da revisão |
 | `lista [--agente ID]` | Lista as revisões |
 | `servir HOST PORTA` | Roda o servidor |
 

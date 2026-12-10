@@ -119,7 +119,7 @@ def nova(rid, a, versao1, **extra):
     """Grava a revisão nova com a v1 já preparada e devolve o estado."""
     os.makedirs(pasta(rid, 'ap'), exist_ok=True)
     r = {'id': rid, 'tipo': C['tipo'], 'titulo': a.titulo, 'agente': a.agente, 'agente_nome': a.nome, 'rotina': a.rotina,
-         'onde': a.onde, 'revisor': a.revisor, 'revisores': {secrets.token_urlsafe(24): a.revisor}, 'status': 'aberta',
+         'onde': a.onde, 'canal': a.canal, 'revisor': a.revisor, 'revisores': {secrets.token_urlsafe(24): a.revisor}, 'status': 'aberta',
          'criada': agora(), 'seq': 0, 'versoes': [{'n': 1, 'em': agora(), 'nota': a.nota, **versao1}], 'apontamentos': [], 'envios': [], **extra}
     gravar(rid, r)
     return r
@@ -202,7 +202,16 @@ def acordar(r, texto):
 
 
 def onde(r):
-    return f"\nResponda em: {r['onde']}" if r.get('onde') else ''
+    return (f"\nResponda em: {r['onde']}" if r.get('onde') else '') + no_canal(r)
+
+
+def no_canal(r):
+    """Leva o aviso ao canal da revisão: a rotina roda fora dele e não tem como postar lá."""
+    if not r.get('canal'):
+        return ''
+    return (f"\nEsta revisão é do canal {r['canal']}. Se este aviso chegou fora do canal (numa rotina), não faça o trabalho aqui: "
+            f"chame openbot.send_to_channel com channelId \"{r['canal']}\", recipientAgentIds [\"{r['agente']}\"] e este aviso inteiro como "
+            f"texto, e termine o turno. Dentro do canal, faça o trabalho e poste o cartão ali.")
 
 
 # ---------- ciclo de um apontamento ----------
@@ -554,15 +563,15 @@ def cmd_link(a):
 
 
 def cmd_ajustar(a):
-    if a.rotina and not re.fullmatch(r'[\w-]+', a.rotina):
-        raise Erro('--rotina é um ID do OpenBot.')
+    if any(v and not re.fullmatch(r'[\w-]+', v) for v in (a.rotina, a.canal)):
+        raise Erro('--rotina e --canal são IDs do OpenBot.')
 
     def fn(r):
-        for k in ('titulo', 'rotina', 'onde', 'nome'):
+        for k in ('titulo', 'rotina', 'onde', 'canal', 'nome'):
             if getattr(a, k) is not None:
                 r['agente_nome' if k == 'nome' else k] = getattr(a, k)
     r = mudar(revisao(a.id)['id'], fn)
-    print(json.dumps({k: r.get(k) for k in ('id', 'titulo', 'agente_nome', 'rotina', 'onde')}, ensure_ascii=False))
+    print(json.dumps({k: r.get(k) for k in ('id', 'titulo', 'agente_nome', 'rotina', 'onde', 'canal')}, ensure_ascii=False))
 
 
 def cmd_lista(a):
@@ -583,13 +592,14 @@ def args_nova(x):
     x.add_argument('--nome', required=True, help='seu nome como aparece para o revisor')
     x.add_argument('--rotina', help='ID da sua rotina pausada que o "Enviar" dispara')
     x.add_argument('--onde', help='onde a revisão acontece (ex.: canal #campanha), para você responder lá')
+    x.add_argument('--canal', help='ID do canal (openbot.list_channels) quando a revisão é de um canal: o aviso volta para lá')
     x.add_argument('--revisor', required=True, help='nome de quem revisa')
     x.add_argument('--nota', help='o que há nesta versão')
 
 
 def validar_nova(a):
-    if a.rotina and not re.fullmatch(r'[\w-]+', a.rotina) or not re.fullmatch(r'[\w-]+', a.agente):
-        raise Erro('--agente e --rotina são IDs do OpenBot.')
+    if a.rotina and not re.fullmatch(r'[\w-]+', a.rotina) or a.canal and not re.fullmatch(r'[\w-]+', a.canal) or not re.fullmatch(r'[\w-]+', a.agente):
+        raise Erro('--agente, --rotina e --canal são IDs do OpenBot.')
 
 
 def comandos_comuns(s):
@@ -602,9 +612,9 @@ def comandos_comuns(s):
     x.add_argument('--para', required=True, help='nome de quem vai revisar; cada comentário sai com esse nome')
     x.add_argument('--revogar', action='store_true', help='corta o acesso desse link na hora')
     x.set_defaults(f=cmd_link)
-    x = s.add_parser('ajustar', help='muda título, rotina, onde ou o seu nome')
+    x = s.add_parser('ajustar', help='muda título, rotina, onde, canal ou o seu nome')
     x.add_argument('id')
-    for k in ('titulo', 'rotina', 'onde', 'nome'):
+    for k in ('titulo', 'rotina', 'onde', 'canal', 'nome'):
         x.add_argument('--' + k)
     x.set_defaults(f=cmd_ajustar)
     x = s.add_parser('lista', help='lista as revisões')

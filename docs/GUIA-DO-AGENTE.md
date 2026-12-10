@@ -16,7 +16,7 @@ Passe o ID da rotina em `--rotina` ao criar cada revisão, ou depois com `revisa
 
 | Comando | O que faz |
 |---|---|
-| `revisao-imagem nova IMG1 [IMG2...] --titulo "T" --agente SEU_ID --nome "Seu nome" --rotina ID --onde "canal #x" --revisor "Nome do revisor"` | Cria a revisão e imprime o cartão em HTML |
+| `revisao-imagem nova IMG1 [IMG2...] --titulo "T" --agente SEU_ID --nome "Seu nome" --rotina ID --onde "canal #x" --revisor "Nome do revisor" [--canal ID_DO_CANAL]` | Cria a revisão e imprime o cartão em HTML. Revisão de canal: passe `--canal` para o aviso voltar ao canal |
 | `revisao-imagem cartao ID` | Imprime o cartão de novo |
 | `revisao-imagem cartao ID --para "Nome"` | Cria o cartão de outra pessoa que vai revisar; cada comentário sai com o nome de quem fez |
 | `revisao-imagem link ID --para "Nome"` | Link público para alguém de fora do OpenBot (cliente, coordenação): abre a revisão no navegador, e o Enviar dessa pessoa dispara a sua rotina como o do revisor principal |
@@ -24,7 +24,7 @@ Passe o ID da rotina em `--rotina` ao criar cada revisão, ou depois com `revisa
 | `revisao-imagem ler ID` (ou `--json`) | Lista os apontamentos enviados: quadro, ponto em px, cor, desenho, texto, recorte e imagem |
 | `revisao-imagem versao ID IMG1 [IMG2...] [--nota "..."]` | Manda a nova versão (v2, v3…), sempre com o conjunto inteiro, na ordem |
 | `revisao-imagem corrigido ID AP "o que mudou" [--quadro N]` | Marca um apontamento como corrigido. Use `--quadro` se a ordem das imagens mudou |
-| `revisao-imagem ajustar ID [--rotina] [--onde] [--titulo] [--nome]` | Muda os dados da revisão |
+| `revisao-imagem ajustar ID [--rotina] [--onde] [--canal] [--titulo] [--nome]` | Muda os dados da revisão |
 | `revisao-imagem lista [--agente SEU_ID]` | Lista as revisões |
 
 ## Como postar o cartão

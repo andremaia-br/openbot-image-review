@@ -23,7 +23,7 @@ header{display:flex;align-items:center;gap:10px;padding:calc(8px + var(--st)) ca
 .badge{min-width:20px;height:20px;padding:0 6px;border-radius:10px;background:#fff;color:var(--ac);font-size:12px;display:inline-grid;place-items:center}
 main{display:grid;grid-template-columns:1fr}
 .stage{padding:10px calc(12px + var(--sr)) 10px calc(12px + var(--sl))}
-.visor{position:relative;height:min(62vh,760px);border-radius:12px;overflow:hidden;background:#0a0b0e;touch-action:none}
+.visor{position:relative;aspect-ratio:16/9;max-height:min(62vh,760px);margin:0 auto;border-radius:12px;overflow:hidden;background:#0a0b0e;touch-action:none}
 .visor canvas{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:grab}
 .visor .zm:empty{display:none}.visor .zm{position:absolute;right:8px;bottom:8px;font-size:12px;color:#fff;background:rgba(0,0,0,.55);padding:2px 8px;border-radius:6px;pointer-events:none}
 body.compondo .visor canvas{cursor:crosshair}
@@ -102,8 +102,8 @@ body.pagina{background:var(--bg)}body.pagina #fechar{display:none}
 body.pagina header{position:sticky;top:0;z-index:5}
 @media (max-width:440px){.seg button{padding:6px 9px}.btn{padding:0 11px}}
 @media (min-width:900px){
-  main{grid-template-columns:minmax(0,1fr) 400px;align-items:stretch}
-  .stage{padding:16px}.visor{height:min(74vh,820px)}
+  main{grid-template-columns:minmax(0,1fr) 400px;align-items:stretch;min-height:calc(100vh - 58px - var(--st))}
+  .stage{padding:16px}.visor{max-height:min(74vh,820px)}
   .list{position:relative;border-left:1px solid var(--line);padding:0}
   .lst{position:absolute;inset:0;overflow-y:auto;overscroll-behavior:contain;padding:6px 16px 16px}
 }
@@ -194,7 +194,7 @@ new ResizeObserver(medir).observe(visor);
 function mostrar(n, q = S.q) { // versão e quadro no visor
   const Q = quadros(n); S.view = n; S.q = Math.min(Math.max(1, q), Q.length || 1);
   const m = Q[S.q - 1]; if (!m) return render();
-  V.tw = m.tw; V.th = m.th; V.img = imagem(tela(n, S.q));
+  V.tw = m.tw; V.th = m.th; visor.style.aspectRatio = m.tw + '/' + m.th; V.img = imagem(tela(n, S.q));
   const pq = n > 1 && quadros(n - 1)[S.q - 1]; V.prev = pq ? imagem(tela(n - 1, S.q)) : null;
   if (!V.prev) comparar = false;
   ajustar(); render();

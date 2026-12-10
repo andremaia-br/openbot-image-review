@@ -7,3 +7,4 @@ PLANO.md
 implantacao/
 backup/
 web/app.js
+*.bak-*
