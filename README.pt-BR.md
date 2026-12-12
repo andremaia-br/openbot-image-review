@@ -151,6 +151,10 @@ A configuração vem de variáveis de ambiente:
 | `REVISAO_DADOS` | `~/revisao-dados` | Onde as revisões ficam guardadas |
 | `REVISAO_AUTOMACAO` | `~/.config/OpenBot/automation` | A pasta de automação do OpenBot (`url` e `headers`) |
 | `REVISAO_REVISOR` | `Revisor` | O nome do revisor nos apontamentos |
+| `REVIEW_WEBHOOK_URL` | (desativado) | Destino opcional para decisões: HTTPS ou HTTP em `localhost`/loopback |
+| `REVIEW_WEBHOOK_TOKEN` | (vazio) | Token opcional enviado como `Authorization: Bearer`; não é registrado |
+
+Quando configurado, aprovar o vídeo envia `outcome: "approved"`; reabrir um apontamento corrigido ou aprovado envia `outcome: "rejected"`. O POST JSON contém somente `version`, UUID `id`, `type`, `occurred_at` UTC, `outcome` e `source`; o mesmo UUID é usado em `Idempotency-Key`. Eventos pendentes ficam na revisão para nova tentativa em outra ação. Se a entrega falhar, a decisão local permanece salva e a resposta mostra um aviso. Sem `REVIEW_WEBHOOK_URL`, o fluxo não muda.
 
 Use os mesmos valores no servidor e nos agentes que rodam o comando `revisao`.
 
