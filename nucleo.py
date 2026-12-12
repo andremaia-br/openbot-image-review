@@ -4,8 +4,10 @@ Cada revisão é uma pasta DADOS/<id>/ com revisao.json (estado), v<n>/ (versõe
 O cartão só abre com uma chave no caminho (https://.../<chave>/...); cada chave é de um revisor, que assina o que faz.
 Um tipo de revisão (imagem, vídeo) chama `configurar` e monta as próprias ações e comandos com estas peças.
 """
-import base64, contextlib, fcntl, html, json, os, re, secrets, sys, threading, time, unicodedata, urllib.error, urllib.request
+import base64, contextlib, fcntl, html, json, os, re, secrets, sys, threading, time, unicodedata, urllib.error, urllib.request, uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from datetime import datetime, timezone
+from urllib.parse import urlsplit
 
 AUTOMACAO = os.environ.get('REVISAO_AUTOMACAO', os.path.expanduser('~/.config/OpenBot/automation'))
 ABERTOS = ('rascunho', 'reaberto')  # o que o "Enviar" leva
@@ -187,8 +189,10 @@ def escrever(dst, dados):
 def acordar(r, texto):
     if not r.get('rotina'):
         raise Erro(f"O {r['agente_nome']} ainda não ligou esta revisão a uma rotina dele ({C['cmd']} ajustar {r['id']} --rotina ID).")
-    base = open(os.path.join(AUTOMACAO, 'url')).read().strip()
-    nome, valor = open(os.path.join(AUTOMACAO, 'headers')).read().strip().split(':', 1)
+    with open(os.path.join(AUTOMACAO, 'url')) as f:
+        base = f.read().strip()
+    with open(os.path.join(AUTOMACAO, 'headers')) as f:
+        nome, valor = f.read().strip().split(':', 1)
     req = urllib.request.Request(f"{base}/v1/agents/{r['agente']}/routines/{r['rotina']}/run", method='POST',
                                  data=json.dumps({'payload': texto}).encode(),
                                  headers={nome.strip(): valor.strip(), 'Content-Type': 'application/json'})
@@ -278,14 +282,18 @@ def enviar(r, d, quem):
     re_ = sum(c['status'] == 'reaberto' for c in L)
     fora = (f"\n{quem} revisa pelo link público, fora do OpenBot: não há conversa com essa pessoa; "
             f"a nova versão aparece no mesmo link quando você mandar.") if quem in r.get('links', []) else ''
-    acordar(r, f"{C['rotulo']} \"{r['titulo']}\" (id {r['id']}): {quem} enviou {len(L)} apontamento(s) sobre a v{ultima(r)}"
-               + (f", {re_} reaberto(s)" if re_ else '') + '.' + fora + rodape(r))
+    if not C.get('review_webhook'):
+        acordar(r, f"{C['rotulo']} \"{r['titulo']}\" (id {r['id']}): {quem} enviou {len(L)} apontamento(s) sobre a v{ultima(r)}"
+                   + (f", {re_} reaberto(s)" if re_ else '') + '.' + fora + rodape(r))
     for c in L:
         re1 = c['status'] == 'reaberto'
         c['historico'].append({'em': agora(), 'quem': quem, 'acao': 'reabriu' if re1 else 'enviou', 'v': c['v'],
                                'texto': c['reaberto'] if re1 else c['texto']})
         c['status'], c['atualizado'] = 'enviado', ms()
-    r['envios'].append({'em': agora(), 'quem': quem, 'v': ultima(r), 'ids': [c['id'] for c in L]})
+    envio = {'em': agora(), 'quem': quem, 'v': ultima(r), 'ids': [c['id'] for c in L]}
+    if C.get('review_webhook'):
+        envio['webhook_evento'] = novo_webhook_evento('rejected')
+    r['envios'].append(envio)
 
 
 def aprovar(r, d, quem):
@@ -301,9 +309,73 @@ def aprovar_tudo(r, d, quem):
     aberta(r)
     if any(c['status'] != 'aprovado' for c in r['apontamentos']):
         raise Erro('Ainda há apontamentos em aberto.')
-    acordar(r, f"{C['rotulo']} \"{r['titulo']}\" (id {r['id']}): {quem} aprovou a v{ultima(r)}. {C['obra'].capitalize()} está pront{C['obra'][0]}; "
-               f"a revisão está encerrada." + onde(r))
-    r.update(status='aprovada', aprovada_em=agora(), aprovada_por=quem)
+    if not C.get('review_webhook'):
+        acordar(r, f"{C['rotulo']} \"{r['titulo']}\" (id {r['id']}): {quem} aprovou a v{ultima(r)}. {C['obra'].capitalize()} está pront{C['obra'][0]}; "
+                   f"a revisão está encerrada." + onde(r))
+    concluir(r, quem)
+
+
+def concluir(r, quem):
+    """Registra uma conclusão sem depender da disponibilidade do destino opcional."""
+    evento = novo_webhook_evento('approved')
+    r.update(status='aprovada', concluida_em=evento['occurred_at'], conclusao_evento=evento,
+             aprovada_em=evento['occurred_at'], aprovada_por=quem)
+
+
+def novo_webhook_evento(outcome):
+    ocorrido = datetime.now(timezone.utc).isoformat(timespec='seconds').replace('+00:00', 'Z')
+    return {'id': str(uuid.uuid4()), 'outcome': outcome, 'occurred_at': ocorrido}
+
+
+def webhook_evento(evento):
+    """Envia o evento salvo; falha externa não reverte a operação local."""
+    cfg = C.get('review_webhook')
+    if not cfg or not evento:
+        return None
+    payload = {'version': 1, 'id': evento['id'], 'type': 'review.completed',
+               'occurred_at': evento['occurred_at'], 'outcome': evento['outcome'], 'source': 'image-review'}
+    headers = {'Content-Type': 'application/json', 'Idempotency-Key': evento['id']}
+    if cfg['token']:
+        headers['Authorization'] = f"Bearer {cfg['token']}"
+    req = urllib.request.Request(cfg['url'], data=json.dumps(payload, separators=(',', ':')).encode(),
+                                 headers=headers, method='POST')
+    try:
+        opener = urllib.request.build_opener(_SemRedirecionamento)
+        with opener.open(req, timeout=5):
+            return {'delivered': True}
+    except urllib.error.HTTPError as e:
+        e.close()
+        return {'delivered': False, 'error': f'HTTP {e.code}'}
+    except (OSError, ValueError):
+        return {'delivered': False, 'error': 'falha de conexão ou configuração'}
+
+
+def webhook_conclusao(r):
+    return webhook_evento(r.get('conclusao_evento'))
+
+
+class _SemRedirecionamento(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+def configurar_webhook():
+    url, token = os.environ.get('REVIEW_WEBHOOK_URL', '').strip(), os.environ.get('REVIEW_WEBHOOK_TOKEN', '')
+    if not url:
+        return None
+    try:
+        u = urlsplit(url)
+        local = u.hostname in ('localhost', '127.0.0.1', '::1')
+        _ = u.port  # valida porta fora do intervalo e formatos inválidos
+        if (any(ord(c) < 32 or c.isspace() for c in url) or
+                u.scheme not in (('http', 'https') if local else ('https',)) or not u.hostname or
+                u.username or u.password or u.fragment):
+            raise ValueError
+        if token and ('\r' in token or '\n' in token):
+            raise ValueError
+    except ValueError:
+        raise Erro('REVIEW_WEBHOOK_URL ou REVIEW_WEBHOOK_TOKEN inválido.')
+    return {'url': url, 'token': token}
 
 
 def corrigido(rid, aid, nota, pos=None):
@@ -394,7 +466,7 @@ def historico(c):
 
 # ---------- servidor ----------
 
-def servidor(host, porta, rotas, acoes, campos=()):
+def servidor(host, porta, rotas, acoes, campos=(), servir=True):
     """`rotas(r, caminho)` devolve (arquivo, cache) para os arquivos do tipo; `acoes` são as ações POST do cartão."""
 
     class H(BaseHTTPRequestHandler):
@@ -501,7 +573,26 @@ def servidor(host, porta, rotas, acoes, campos=()):
                 d = json.loads(self.rfile.read(n) or b'{}')
                 if not isinstance(d, dict):
                     raise ValueError
-                self.json(200, estado(mudar(rid, lambda r: acao(r, d, quem)), quem, campos))
+                r = ler_rev(rid)
+                evento = r.get('conclusao_evento')
+                repeticao = bool(C.get('review_webhook') and p == 'api/aprovar_tudo' and
+                                 evento and evento['outcome'] == 'approved')
+                envio_evento = None
+                if p == 'api/enviar' and C.get('review_webhook') and not pendentes(r, quem) and r.get('envios'):
+                    ultimo = next((envio for envio in reversed(r['envios']) if envio.get('quem') == quem), {})
+                    if (ultimo.get('webhook_evento') or {}).get('outcome') == 'rejected':
+                        repeticao, envio_evento = True, ultimo['webhook_evento']
+                if not repeticao:
+                    r = mudar(rid, lambda r: acao(r, d, quem))
+                resposta = estado(r, quem, campos)
+                if p == 'api/aprovar_tudo' and r.get('conclusao_evento'):
+                    resposta['webhook_entrega'] = webhook_conclusao(r)
+                elif p == 'api/enviar' and C.get('review_webhook'):
+                    if not envio_evento and r.get('envios'):
+                        envio_evento = r['envios'][-1].get('webhook_evento')
+                    if envio_evento:
+                        resposta['webhook_entrega'] = webhook_evento(envio_evento)
+                self.json(200, resposta)
             except Erro as e:
                 self.json(409, {'erro': str(e)})
             except (ValueError, TypeError, KeyError, StopIteration):
@@ -512,7 +603,10 @@ def servidor(host, porta, rotas, acoes, campos=()):
                 sys.stderr.write(re.sub(r'/[A-Za-z0-9_-]{20,64}/', '/<chave>/', fmt % args) + '\n')
 
     os.makedirs(C['dados'], exist_ok=True)
-    ThreadingHTTPServer((host, porta), H).serve_forever()
+    httpd = ThreadingHTTPServer((host, porta), H)
+    if servir:
+        httpd.serve_forever()
+    return httpd
 
 
 # ---------- cartão e comandos comuns ----------

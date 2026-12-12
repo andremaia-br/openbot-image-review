@@ -13,6 +13,7 @@ async function api(acao, dados) {
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(j.erro || `O servidor da revisão não respondeu (${r.status}).`);
   aplicar(j);
+  return j;
 }
 const carregar = () => fetch(API + 'estado', {cache: 'no-store'}).then(r => r.json()).then(aplicar).catch(() => toast('Sem conexão com o servidor da revisão'));
 
@@ -48,8 +49,16 @@ function abrirEnvio(L, linha, agente) {
     pararEnvio();
     const go = $('#go'); go.disabled = true; go.textContent = 'Enviando…'; $('#sCont').textContent = '';
     try {
-      await api('enviar');
-      $('#sendBox').innerHTML = `<div class="ok"><div class="big">✓</div><h3>Enviado</h3><p class="mut">O ${esc(agente)} recebeu ${plural} e foi avisado.<br>A nova versão aparece aqui quando ele mandar.</p></div>`;
+      const resultado = await api('enviar');
+      if (resultado.webhook_entrega?.delivered === false) {
+        $('#sendBox .sec').insertAdjacentHTML('beforeend', `<p class="erro">Feedback salvo. A entrega falhou (${esc(resultado.webhook_entrega.error)}). Toque em Tentar de novo para reenviar.</p>`);
+        go.disabled = false; go.textContent = 'Tentar de novo';
+        return;
+      }
+      const texto = resultado.webhook_entrega
+        ? 'O feedback desta versão foi entregue. A revisão continua aberta para a próxima rodada.'
+        : `O ${esc(agente)} recebeu ${plural} e foi avisado.<br>A nova versão aparece aqui quando ele mandar.`;
+      $('#sendBox').innerHTML = `<div class="ok"><div class="big">✓</div><h3>Enviado</h3><p class="mut">${texto}</p></div>`;
       setTimeout(() => { if ($('#sendS').classList.contains('open')) fecharRevisao() }, 2000);
     } catch (e) {
       $('#sendBox .sec').insertAdjacentHTML('beforeend', `<p class="erro">${esc(e.message)}</p>`);

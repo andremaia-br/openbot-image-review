@@ -386,7 +386,7 @@ document.addEventListener('click', e => {
   if (t.closest('#bFit')) { ajustar(); return render() }
   const ap = t.closest('#aprT');
   if (ap) { if (!ap.dataset.sure) { ap.dataset.sure = 1; ap.textContent = `Confirmar e avisar o ${S.agente}`; return }
-    ap.disabled = true; ap.textContent = 'Aprovando…'; return api('aprovar_tudo').then(() => toast('Peça aprovada'), e => { falhou(e); render() }) }
+    ap.disabled = true; ap.textContent = 'Aprovando…'; return api('aprovar_tudo').then(r => { render(); toast(r.webhook_entrega?.delivered === false ? `Aprovada; webhook: ${r.webhook_entrega.error}` : 'Peça aprovada') }, e => { falhou(e); render() }) }
   const cp = t.closest('[data-copiar]'); if (cp) return copiar($('#cvU' + cp.dataset.copiar));
   const rv = t.closest('[data-revogar]');
   if (rv) { if (!rv.dataset.sure) { rv.dataset.sure = 1; rv.textContent = 'Revogar? Toque de novo'; return }

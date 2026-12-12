@@ -120,6 +120,10 @@ Settings come from environment variables:
 | `REVISAO_URL` | The public HTTPS address of the server, with a trailing `/`, as the card will load it |
 | `REVISAO_DADOS` | Where reviews are stored |
 | `REVISAO_AUTOMACAO` | OpenBot's automation folder (`url` and `headers`); default `~/.config/OpenBot/automation` |
+| `REVIEW_WEBHOOK_URL` | Optional HTTPS destination for image-review completion events |
+| `REVIEW_WEBHOOK_TOKEN` | Optional bearer token sent with the webhook |
+
+Without `REVIEW_WEBHOOK_URL`, behavior is unchanged: Send calls the OpenBot routine and final approval ends the review as before. With a webhook configured, Send does not depend on the routine or automation files: it saves feedback locally and emits `review.completed` with `outcome: rejected`, ending evaluation of the current version and requesting another version; the review project remains open. Final approval emits `outcome: approved`. Editing or reopening a draft emits no event. Each send stores its event and UUID in the existing send record, so a retry repeats the same ID without creating another round. POSTs contain only `version`, `id`, `type`, `occurred_at`, `outcome` and `source`; `Idempotency-Key` matches the UUID. A delivery failure or HTTP redirect does not undo the local save: the screen reports the failure and allows retry without exposing the URL or token. Plain HTTP is accepted only for `localhost`/loopback for development and tests.
 
 Set the same values for the server and for the agents' command.
 
