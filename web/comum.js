@@ -13,6 +13,7 @@ async function api(acao, dados) {
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(j.erro || `O servidor da revisão não respondeu (${r.status}).`);
   aplicar(j);
+  return j;
 }
 const carregar = () => fetch(API + 'estado', {cache: 'no-store'}).then(r => r.json()).then(aplicar).catch(() => toast('Sem conexão com o servidor da revisão'));
 

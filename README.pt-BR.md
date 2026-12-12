@@ -120,6 +120,10 @@ As configurações vêm de variáveis de ambiente:
 | `REVISAO_URL` | O endereço HTTPS público do servidor, com `/` no fim, como o cartão vai carregá-lo |
 | `REVISAO_DADOS` | Onde as revisões ficam guardadas |
 | `REVISAO_AUTOMACAO` | A pasta de automação do OpenBot (`url` e `headers`); padrão `~/.config/OpenBot/automation` |
+| `REVIEW_WEBHOOK_URL` | Opcional. Destino HTTPS para receber conclusão de revisão de imagem |
+| `REVIEW_WEBHOOK_TOKEN` | Opcional. Enviado como `Authorization: Bearer …` junto ao webhook |
+
+Sem `REVIEW_WEBHOOK_URL`, o comportamento permanece igual, incluindo o aviso da rotina do OpenBot na aprovação final. Com o webhook configurado, a aprovação final não depende da rotina nem dos arquivos de automação do OpenBot. O servidor envia um POST JSON com apenas `version`, `id`, `type`, `occurred_at`, `outcome` e `source`; `Idempotency-Key` repete o UUID do evento. O evento fica gravado com a conclusão, então um reenvio da mesma ação usa o mesmo ID e horário. Uma falha ou redirecionamento HTTP não desfaz a decisão local: a tela informa a falha sem mostrar endereço ou token. HTTP sem TLS é aceito somente para `localhost`/loopback, para desenvolvimento e testes. A revisão termina por aprovação; reabrir e enviar um apontamento inicia outra rodada e não emite `review.completed`.
 
 Use os mesmos valores no servidor e no comando dos agentes.
 

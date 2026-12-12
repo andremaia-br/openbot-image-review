@@ -17,6 +17,7 @@ N.configurar(tipo='imagem', dados=os.environ.get('REVISAO_DADOS', 'dados'), url=
              rotulo='Revisão de imagem', cmd='revisao-imagem', obra='a peça',
              rodape='Depois de corrigir: {cmd} versao {id} IMAGENS... (o conjunto inteiro, na ordem), depois {cmd} corrigido {id} AP '
                     '"o que mudou" para cada apontamento, e poste o cartão ({cmd} cartao {id}) com o openbot.html_render.')
+N.C['review_webhook'] = N.configurar_webhook()
 EXT = ('.png', '.jpg', '.jpeg', '.webp', '.gif', '.bmp', '.tif', '.tiff')
 TELA, MINI, CAPA = 2560, 480, 960
 FFMPEG = ['ffmpeg', '-nostdin', '-v', 'error', '-y']

@@ -4,8 +4,10 @@ Cada revisão é uma pasta DADOS/<id>/ com revisao.json (estado), v<n>/ (versõe
 O cartão só abre com uma chave no caminho (https://.../<chave>/...); cada chave é de um revisor, que assina o que faz.
 Um tipo de revisão (imagem, vídeo) chama `configurar` e monta as próprias ações e comandos com estas peças.
 """
-import base64, contextlib, fcntl, html, json, os, re, secrets, sys, threading, time, unicodedata, urllib.error, urllib.request
+import base64, contextlib, fcntl, html, json, os, re, secrets, sys, threading, time, unicodedata, urllib.error, urllib.request, uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from datetime import datetime, timezone
+from urllib.parse import urlsplit
 
 AUTOMACAO = os.environ.get('REVISAO_AUTOMACAO', os.path.expanduser('~/.config/OpenBot/automation'))
 ABERTOS = ('rascunho', 'reaberto')  # o que o "Enviar" leva
@@ -301,9 +303,67 @@ def aprovar_tudo(r, d, quem):
     aberta(r)
     if any(c['status'] != 'aprovado' for c in r['apontamentos']):
         raise Erro('Ainda há apontamentos em aberto.')
-    acordar(r, f"{C['rotulo']} \"{r['titulo']}\" (id {r['id']}): {quem} aprovou a v{ultima(r)}. {C['obra'].capitalize()} está pront{C['obra'][0]}; "
-               f"a revisão está encerrada." + onde(r))
-    r.update(status='aprovada', aprovada_em=agora(), aprovada_por=quem)
+    if not C.get('review_webhook'):
+        acordar(r, f"{C['rotulo']} \"{r['titulo']}\" (id {r['id']}): {quem} aprovou a v{ultima(r)}. {C['obra'].capitalize()} está pront{C['obra'][0]}; "
+                   f"a revisão está encerrada." + onde(r))
+    concluir(r, quem)
+
+
+def concluir(r, quem):
+    """Registra uma conclusão sem depender da disponibilidade do destino opcional."""
+    ocorrido = datetime.now(timezone.utc).isoformat(timespec='seconds').replace('+00:00', 'Z')
+    evento = str(uuid.uuid5(uuid.NAMESPACE_URL, f"openbot-image-review:{r['id']}:{ocorrido}"))
+    r.update(status='aprovada', concluida_em=ocorrido,
+             conclusao_evento={'id': evento, 'outcome': 'approved', 'occurred_at': ocorrido},
+             aprovada_em=ocorrido, aprovada_por=quem)
+
+
+def webhook_conclusao(r):
+    """Envia apenas o evento de conclusão; retorno seguro para compor a resposta local."""
+    cfg = C.get('review_webhook')
+    evento = r.get('conclusao_evento')
+    if not cfg or not evento:
+        return None
+    payload = {'version': 1, 'id': evento['id'], 'type': 'review.completed',
+               'occurred_at': evento['occurred_at'], 'outcome': evento['outcome'], 'source': 'image-review'}
+    headers = {'Content-Type': 'application/json', 'Idempotency-Key': evento['id']}
+    if cfg['token']:
+        headers['Authorization'] = f"Bearer {cfg['token']}"
+    req = urllib.request.Request(cfg['url'], data=json.dumps(payload, separators=(',', ':')).encode(),
+                                 headers=headers, method='POST')
+    try:
+        opener = urllib.request.build_opener(_SemRedirecionamento)
+        with opener.open(req, timeout=5):
+            return {'delivered': True}
+    except urllib.error.HTTPError as e:
+        e.close()
+        return {'delivered': False, 'error': f'HTTP {e.code}'}
+    except (OSError, ValueError):
+        return {'delivered': False, 'error': 'falha de conexão ou configuração'}
+
+
+class _SemRedirecionamento(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+def configurar_webhook():
+    url, token = os.environ.get('REVIEW_WEBHOOK_URL', '').strip(), os.environ.get('REVIEW_WEBHOOK_TOKEN', '')
+    if not url:
+        return None
+    try:
+        u = urlsplit(url)
+        local = u.hostname in ('localhost', '127.0.0.1', '::1')
+        _ = u.port  # valida porta fora do intervalo e formatos inválidos
+        if (any(ord(c) < 32 or c.isspace() for c in url) or
+                u.scheme not in (('http', 'https') if local else ('https',)) or not u.hostname or
+                u.username or u.password or u.fragment):
+            raise ValueError
+        if token and ('\r' in token or '\n' in token):
+            raise ValueError
+    except ValueError:
+        raise Erro('REVIEW_WEBHOOK_URL ou REVIEW_WEBHOOK_TOKEN inválido.')
+    return {'url': url, 'token': token}
 
 
 def corrigido(rid, aid, nota, pos=None):
@@ -394,7 +454,7 @@ def historico(c):
 
 # ---------- servidor ----------
 
-def servidor(host, porta, rotas, acoes, campos=()):
+def servidor(host, porta, rotas, acoes, campos=(), servir=True):
     """`rotas(r, caminho)` devolve (arquivo, cache) para os arquivos do tipo; `acoes` são as ações POST do cartão."""
 
     class H(BaseHTTPRequestHandler):
@@ -501,7 +561,15 @@ def servidor(host, porta, rotas, acoes, campos=()):
                 d = json.loads(self.rfile.read(n) or b'{}')
                 if not isinstance(d, dict):
                     raise ValueError
-                self.json(200, estado(mudar(rid, lambda r: acao(r, d, quem)), quem, campos))
+                r = ler_rev(rid)
+                evento = r.get('conclusao_evento')
+                repeticao = p == 'api/aprovar_tudo' and evento and evento['outcome'] == 'approved'
+                if not repeticao:
+                    r = mudar(rid, lambda r: acao(r, d, quem))
+                resposta = estado(r, quem, campos)
+                if p == 'api/aprovar_tudo' and r.get('conclusao_evento'):
+                    resposta['webhook_entrega'] = webhook_conclusao(r)
+                self.json(200, resposta)
             except Erro as e:
                 self.json(409, {'erro': str(e)})
             except (ValueError, TypeError, KeyError, StopIteration):
@@ -512,7 +580,10 @@ def servidor(host, porta, rotas, acoes, campos=()):
                 sys.stderr.write(re.sub(r'/[A-Za-z0-9_-]{20,64}/', '/<chave>/', fmt % args) + '\n')
 
     os.makedirs(C['dados'], exist_ok=True)
-    ThreadingHTTPServer((host, porta), H).serve_forever()
+    httpd = ThreadingHTTPServer((host, porta), H)
+    if servir:
+        httpd.serve_forever()
+    return httpd
 
 
 # ---------- cartão e comandos comuns ----------
