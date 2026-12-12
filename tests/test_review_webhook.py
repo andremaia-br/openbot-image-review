@@ -55,7 +55,7 @@ class ReviewWebhookTest(unittest.TestCase):
         os.makedirs(N.pasta(self.rid), exist_ok=True)
         with open(N.pasta(self.rid, 'revisao.json'), 'w') as f:
             json.dump({'id': self.rid, 'tipo': 'imagem', 'titulo': 'Fixture', 'agente': 'agent-example',
-                       'agente_nome': 'Agente', 'rotina': 'routine-example', 'onde': '', 'canal': '',
+                       'agente_nome': 'Agente', 'rotina': None, 'onde': '', 'canal': '',
                        'revisor': 'Reviewer', 'revisores': {self.key: 'Reviewer'}, 'status': 'aberta',
                        'criada': '2026-01-01T00:00:00Z', 'seq': 0,
                        'versoes': [{'n': 1, 'em': '2026-01-01T00:00:00Z'}], 'apontamentos': [], 'envios': []}, f)
@@ -75,11 +75,80 @@ class ReviewWebhookTest(unittest.TestCase):
         self.secondary.server_close()
         self.tmp.cleanup()
 
-    def post(self, action):
+    def post(self, action, payload=None):
         req = urllib.request.Request(f'http://127.0.0.1:{self.http.server_port}/{self.key}/api/{action}',
-                                     data=b'{}', headers={'Content-Type': 'application/json'}, method='POST')
+                                     data=json.dumps(payload or {}).encode(), headers={'Content-Type': 'application/json'}, method='POST')
         with urllib.request.urlopen(req) as response:
             return json.load(response)
+
+    def add_synthetic_frame(self):
+        r = N.ler_rev(self.rid)
+        r['versoes'][0]['meta'] = {'quadros': [{'w': 1, 'h': 1, 'tw': 1, 'th': 1, 'ext': '.jpg', 'nome': 'fixture.jpg'}]}
+        os.makedirs(N.pasta(self.rid, 'v1'), exist_ok=True)
+        with open(N.pasta(self.rid, 'v1', '1.jpg'), 'wb') as f:
+            f.write(b'synthetic-frame-fixture')
+        N.gravar(self.rid, r)
+
+    def test_editing_draft_does_not_emit_completion(self):
+        self.add_synthetic_frame()
+        first = self.post('salvar', {'v': 1, 'q': 1, 'texto': 'Feedback de fixture'})
+        draft = first['apontamentos'][0]
+        second = self.post('salvar', {'v': 1, 'q': 1, 'id': draft['id'], 'texto': 'Feedback editado'})
+        self.assertEqual(second['apontamentos'][0]['status'], 'rascunho')
+        self.assertNotIn('webhook_entrega', first)
+        self.assertNotIn('webhook_entrega', second)
+        self.assertEqual(Receiver.received, [])
+
+    def add_feedback(self):
+        r = N.ler_rev(self.rid)
+        r['seq'] = 1
+        r['apontamentos'].append({'id': 'a1', 'v': 1, 'q': 1, 'texto': 'Ajustar o título', 'autor': 'Reviewer',
+                                  'de': 'Reviewer', 'status': 'rascunho', 'reaberto': None, 'strokes': [],
+                                  'historico': [], 'atualizado': 1})
+        N.gravar(self.rid, r)
+
+    def routine(self):
+        N.mudar(self.rid, lambda r: r.update(rotina='routine-example'))
+
+    def test_send_feedback_saves_rejected_event_and_retries_same_id_without_openbot(self):
+        self.add_feedback()
+        Receiver.status = 503
+        first = self.post('enviar')
+        local = N.ler_rev(self.rid)
+        event = local['envios'][0]['webhook_evento']
+        self.assertEqual(first['status'], 'aberta')
+        self.assertEqual(first['apontamentos'][0]['status'], 'enviado')
+        self.assertEqual(first['webhook_entrega'], {'delivered': False, 'error': 'HTTP 503'})
+        self.assertEqual(event['outcome'], 'rejected')
+        self.assertEqual(str(uuid.UUID(event['id'])), event['id'])
+        self.assertEqual(Receiver.received[0][0], {'version': 1, 'id': event['id'], 'type': 'review.completed',
+                         'occurred_at': event['occurred_at'], 'outcome': 'rejected', 'source': 'image-review'})
+        self.assertEqual(Receiver.received[0][1], event['id'])
+        self.assertEqual(Receiver.received[0][2], 'Bearer synthetic-token')
+        self.assertEqual(len(local['envios']), 1)
+        Receiver.status = 204
+        retry = self.post('enviar')
+        self.assertEqual(retry['webhook_entrega'], {'delivered': True})
+        self.assertEqual(N.ler_rev(self.rid)['envios'][0]['webhook_evento'], event)
+        self.assertEqual(Receiver.received[1], Receiver.received[0])
+        self.assertEqual(len(N.ler_rev(self.rid)['envios']), 1)
+
+    def test_default_send_keeps_openbot_notice(self):
+        self.add_feedback()
+        self.routine()
+        automation = os.path.join(self.tmp.name, 'automation')
+        os.makedirs(automation)
+        with open(os.path.join(automation, 'url'), 'w') as f:
+            f.write(f'http://127.0.0.1:{self.receiver.server_port}')
+        with open(os.path.join(automation, 'headers'), 'w') as f:
+            f.write('X-Synthetic: fixture')
+        N.AUTOMACAO = automation
+        N.C['review_webhook'] = None
+        result = self.post('enviar')
+        self.assertEqual(result['status'], 'aberta')
+        self.assertNotIn('webhook_entrega', result)
+        self.assertEqual(len(N.ler_rev(self.rid)['envios']), 1)
+        self.assertTrue(Receiver.received[0][0]['payload'].startswith('Revisão de imagem "Fixture" (id synthetic-review):'))
 
     def test_approval_sends_minimal_event_and_stable_retry(self):
         first = self.post('aprovar_tudo')
@@ -108,6 +177,7 @@ class ReviewWebhookTest(unittest.TestCase):
         self.assertIsNone(Receiver.received[0][2])
 
     def test_default_approval_keeps_openbot_notice(self):
+        self.routine()
         automation = os.path.join(self.tmp.name, 'automation')
         os.makedirs(automation)
         with open(os.path.join(automation, 'url'), 'w') as f:

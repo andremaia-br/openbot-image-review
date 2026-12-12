@@ -189,8 +189,10 @@ def escrever(dst, dados):
 def acordar(r, texto):
     if not r.get('rotina'):
         raise Erro(f"O {r['agente_nome']} ainda não ligou esta revisão a uma rotina dele ({C['cmd']} ajustar {r['id']} --rotina ID).")
-    base = open(os.path.join(AUTOMACAO, 'url')).read().strip()
-    nome, valor = open(os.path.join(AUTOMACAO, 'headers')).read().strip().split(':', 1)
+    with open(os.path.join(AUTOMACAO, 'url')) as f:
+        base = f.read().strip()
+    with open(os.path.join(AUTOMACAO, 'headers')) as f:
+        nome, valor = f.read().strip().split(':', 1)
     req = urllib.request.Request(f"{base}/v1/agents/{r['agente']}/routines/{r['rotina']}/run", method='POST',
                                  data=json.dumps({'payload': texto}).encode(),
                                  headers={nome.strip(): valor.strip(), 'Content-Type': 'application/json'})
@@ -280,14 +282,18 @@ def enviar(r, d, quem):
     re_ = sum(c['status'] == 'reaberto' for c in L)
     fora = (f"\n{quem} revisa pelo link público, fora do OpenBot: não há conversa com essa pessoa; "
             f"a nova versão aparece no mesmo link quando você mandar.") if quem in r.get('links', []) else ''
-    acordar(r, f"{C['rotulo']} \"{r['titulo']}\" (id {r['id']}): {quem} enviou {len(L)} apontamento(s) sobre a v{ultima(r)}"
-               + (f", {re_} reaberto(s)" if re_ else '') + '.' + fora + rodape(r))
+    if not C.get('review_webhook'):
+        acordar(r, f"{C['rotulo']} \"{r['titulo']}\" (id {r['id']}): {quem} enviou {len(L)} apontamento(s) sobre a v{ultima(r)}"
+                   + (f", {re_} reaberto(s)" if re_ else '') + '.' + fora + rodape(r))
     for c in L:
         re1 = c['status'] == 'reaberto'
         c['historico'].append({'em': agora(), 'quem': quem, 'acao': 'reabriu' if re1 else 'enviou', 'v': c['v'],
                                'texto': c['reaberto'] if re1 else c['texto']})
         c['status'], c['atualizado'] = 'enviado', ms()
-    r['envios'].append({'em': agora(), 'quem': quem, 'v': ultima(r), 'ids': [c['id'] for c in L]})
+    envio = {'em': agora(), 'quem': quem, 'v': ultima(r), 'ids': [c['id'] for c in L]}
+    if C.get('review_webhook'):
+        envio['webhook_evento'] = novo_webhook_evento('rejected')
+    r['envios'].append(envio)
 
 
 def aprovar(r, d, quem):
@@ -311,17 +317,19 @@ def aprovar_tudo(r, d, quem):
 
 def concluir(r, quem):
     """Registra uma conclusão sem depender da disponibilidade do destino opcional."""
+    evento = novo_webhook_evento('approved')
+    r.update(status='aprovada', concluida_em=evento['occurred_at'], conclusao_evento=evento,
+             aprovada_em=evento['occurred_at'], aprovada_por=quem)
+
+
+def novo_webhook_evento(outcome):
     ocorrido = datetime.now(timezone.utc).isoformat(timespec='seconds').replace('+00:00', 'Z')
-    evento = str(uuid.uuid5(uuid.NAMESPACE_URL, f"openbot-image-review:{r['id']}:{ocorrido}"))
-    r.update(status='aprovada', concluida_em=ocorrido,
-             conclusao_evento={'id': evento, 'outcome': 'approved', 'occurred_at': ocorrido},
-             aprovada_em=ocorrido, aprovada_por=quem)
+    return {'id': str(uuid.uuid4()), 'outcome': outcome, 'occurred_at': ocorrido}
 
 
-def webhook_conclusao(r):
-    """Envia apenas o evento de conclusão; retorno seguro para compor a resposta local."""
+def webhook_evento(evento):
+    """Envia o evento salvo; falha externa não reverte a operação local."""
     cfg = C.get('review_webhook')
-    evento = r.get('conclusao_evento')
     if not cfg or not evento:
         return None
     payload = {'version': 1, 'id': evento['id'], 'type': 'review.completed',
@@ -340,6 +348,10 @@ def webhook_conclusao(r):
         return {'delivered': False, 'error': f'HTTP {e.code}'}
     except (OSError, ValueError):
         return {'delivered': False, 'error': 'falha de conexão ou configuração'}
+
+
+def webhook_conclusao(r):
+    return webhook_evento(r.get('conclusao_evento'))
 
 
 class _SemRedirecionamento(urllib.request.HTTPRedirectHandler):
@@ -563,12 +575,23 @@ def servidor(host, porta, rotas, acoes, campos=(), servir=True):
                     raise ValueError
                 r = ler_rev(rid)
                 evento = r.get('conclusao_evento')
-                repeticao = p == 'api/aprovar_tudo' and evento and evento['outcome'] == 'approved'
+                repeticao = bool(C.get('review_webhook') and p == 'api/aprovar_tudo' and
+                                 evento and evento['outcome'] == 'approved')
+                envio_evento = None
+                if p == 'api/enviar' and C.get('review_webhook') and not pendentes(r, quem) and r.get('envios'):
+                    ultimo = next((envio for envio in reversed(r['envios']) if envio.get('quem') == quem), {})
+                    if (ultimo.get('webhook_evento') or {}).get('outcome') == 'rejected':
+                        repeticao, envio_evento = True, ultimo['webhook_evento']
                 if not repeticao:
                     r = mudar(rid, lambda r: acao(r, d, quem))
                 resposta = estado(r, quem, campos)
                 if p == 'api/aprovar_tudo' and r.get('conclusao_evento'):
                     resposta['webhook_entrega'] = webhook_conclusao(r)
+                elif p == 'api/enviar' and C.get('review_webhook'):
+                    if not envio_evento and r.get('envios'):
+                        envio_evento = r['envios'][-1].get('webhook_evento')
+                    if envio_evento:
+                        resposta['webhook_entrega'] = webhook_evento(envio_evento)
                 self.json(200, resposta)
             except Erro as e:
                 self.json(409, {'erro': str(e)})
