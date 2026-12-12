@@ -308,7 +308,7 @@ async function api(acao, dados) {
   const r = await fetch(API + acao, {method: 'POST', headers: {'Content-Type': 'text/plain;charset=UTF-8'}, body: JSON.stringify(dados || {})});
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(j.erro || `O servidor da revisão não respondeu (${r.status}).`);
-  aplicar(j); return j;
+  aplicar(j); if (j.aviso_webhook) toast(j.aviso_webhook); return j;
 }
 function subir(id, f, progresso) { // o arquivo vai cru, com barra de progresso (XHR: o fetch não mostra o envio)
   return new Promise((ok, no) => {
@@ -565,7 +565,7 @@ document.addEventListener('click', e => {
   const vb_ = e.target.closest('#vers button'); if (vb_) { if (+vb_.dataset.v !== S.view) mostrar(+vb_.dataset.v); return }
   const ap = e.target.closest('#aprV');
   if (ap) { if (!ap.dataset.sure) { ap.dataset.sure = 1; ap.textContent = `Confirmar e avisar o ${S.agente}`; return }
-    ap.disabled = true; ap.textContent = 'Aprovando…'; return api('aprovar_video').then(() => toast('Vídeo aprovado'), e => { falhou(e); render() }) }
+    ap.disabled = true; ap.textContent = 'Aprovando…'; return api('aprovar_video').then(j => { if (!j.aviso_webhook) toast('Vídeo aprovado') }, e => { falhou(e); render() }) }
   if (e.target.closest('a.fchip')) return;
   const b = e.target.closest('[data-play],[data-go],[data-edit],[data-del],[data-ok],[data-reopen],.mk,.card'); if (!b) return;
   const d = b.dataset;
@@ -573,7 +573,7 @@ document.addEventListener('click', e => {
   if (b.classList.contains('mk')) { focusC(d.id); const el = document.querySelector(`.card[data-id="${d.id}"]`); el && el.scrollIntoView({block: 'nearest', behavior: 'smooth'}); return }
   if (d.edit) return openComposer(byId(d.edit));
   if (d.del) { if (b.dataset.sure) api('apagar', {id: d.del}).catch(falhou); else { b.dataset.sure = 1; b.classList.add('sure'); b.textContent = 'Apagar?' } return }
-  if (d.ok) return api('aprovar', {id: d.ok}).then(() => toast('Aprovado'), falhou);
+  if (d.ok) return api('aprovar', {id: d.ok}).then(j => { if (!j.aviso_webhook) toast('Aprovado') }, falhou);
   if (d.reopen) return openComposer(byId(d.reopen), true);
   focusC(d.go || d.id);
 });
@@ -691,8 +691,11 @@ $('#send').onclick = () => {
     pararEnvio();
     const go = $('#go'); go.disabled = true; go.textContent = 'Enviando…'; $('#sCont').textContent = '';
     try {
-      await api('enviar');
-      $('#sendBox').innerHTML = `<div class="ok"><div class="big">✓</div><h3>Enviado</h3><p class="mut">O ${esc(S.agente)} recebeu ${L.length} apontamento${L.length > 1 ? 's' : ''} e foi avisado.<br>A nova versão aparece aqui quando ele mandar.</p></div>`;
+      const resultado = await api('enviar');
+      const aviso = resultado.aviso_webhook
+        ? `<br>${esc(resultado.aviso_webhook)}`
+        : `<br>O ${esc(S.agente)} foi avisado.`;
+      $('#sendBox').innerHTML = `<div class="ok"><div class="big">✓</div><h3>Enviado</h3><p class="mut">O feedback foi salvo (${L.length} apontamento${L.length > 1 ? 's' : ''}).${aviso}<br>A nova versão aparece aqui quando ele mandar.</p></div>`;
       setTimeout(() => { if ($('#sendS').classList.contains('open')) $('#fechar').onclick() }, 2000);
     } catch (e) {
       $('#sendBox .sec').insertAdjacentHTML('beforeend', `<p class="erro">${esc(e.message)}</p>`);
