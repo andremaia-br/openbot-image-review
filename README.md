@@ -151,6 +151,10 @@ Settings come from environment variables:
 | `REVISAO_DADOS` | `~/revisao-dados` | Where reviews are stored |
 | `REVISAO_AUTOMACAO` | `~/.config/OpenBot/automation` | OpenBot's automation folder (`url` and `headers`) |
 | `REVISAO_REVISOR` | `Revisor` | The reviewer's name shown on notes |
+| `REVIEW_WEBHOOK_URL` | (disabled) | Optional decision destination: HTTPS or HTTP on `localhost`/loopback |
+| `REVIEW_WEBHOOK_TOKEN` | (empty) | Optional token sent as `Authorization: Bearer`; never logged |
+
+When configured, **Approve the video** sends `outcome: "approved"`. The terminal **Send** action sends `outcome: "rejected"`, meaning the reviewer sent feedback and requested another version. Editing or reopening a note alone emits no event. Webhook mode does not need an OpenBot routine, credentials, or files for these actions; without `REVIEW_WEBHOOK_URL`, the existing OpenBot notice remains in use. The POST JSON contains only `version`, a stable operation UUID `id`, `type`, UTC `occurred_at`, `outcome`, and `source`; `Idempotency-Key` uses the same UUID. Pending events remain in the review for retry on a later action. Redirects are rejected. On delivery failure, the local decision stays saved and the response includes a warning.
 
 Set the same values for the server and for the agents that run the `revisao` command.
 

@@ -34,12 +34,20 @@ def agora():
 
 
 def registrar_evento(r, outcome):
-    if not os.environ.get('REVIEW_WEBHOOK_URL'):
+    if not os.environ.get('REVIEW_WEBHOOK_URL', '').strip():
         return
     evento = {'version': 1, 'id': str(uuid.uuid4()), 'type': 'review.completed',
               'occurred_at': datetime.now(timezone.utc).isoformat(timespec='seconds').replace('+00:00', 'Z'),
               'outcome': outcome, 'source': 'video-review'}
     r.setdefault('_webhook_pending', []).append(evento)
+
+
+class SemRedirecionamento(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+_WEBHOOK_HTTP = urllib.request.build_opener(SemRedirecionamento)
 
 
 def webhook_url():
@@ -66,13 +74,13 @@ def entregar_pendentes(rid):
             headers['Authorization'] = f'Bearer {token}'
         req = urllib.request.Request(url, data=body, headers=headers, method='POST')
         try:
-            with urllib.request.urlopen(req, timeout=10):
+            with _WEBHOOK_HTTP.open(req, timeout=10):
                 pass
         except urllib.error.HTTPError as e:
             code = e.code
             e.close()
             return f'A decisão foi salva localmente, mas o webhook não confirmou a entrega (HTTP {code}); ela será tentada novamente.'
-        except (urllib.error.URLError, TimeoutError, OSError) as e:
+        except (urllib.error.URLError, TimeoutError, OSError):
             return 'A decisão foi salva localmente, mas o webhook não confirmou a entrega; ela será tentada novamente.'
         def marcar_entregue(atual):
             atual['_webhook_pending'] = [x for x in atual.get('_webhook_pending', []) if x['id'] != evento['id']]
@@ -492,8 +500,6 @@ def a_salvar(r, d, eu):
             if c['status'] not in ('corrigido', 'aprovado', 'reaberto'):
                 raise Erro('Só dá para reabrir o que foi corrigido ou aprovado.')
             c.update(status='reaberto', reaberto=texto, strokes=strokes, v=v)
-            if d.get('reabrir'):
-                registrar_evento(r, 'rejected')
         elif c['status'] == 'rascunho':
             c.update(texto=texto, strokes=strokes)
         else:
@@ -608,7 +614,8 @@ def a_enviar(r, d, eu):
     for c in L:
         if c.get('cat'):
             cats[CATEGORIAS[c['cat']]] = cats.get(CATEGORIAS[c['cat']], 0) + 1
-    acordar(r, f"Revisão de vídeo \"{r['titulo']}\" (id {r['id']}): {autor}" + (' (de fora do OpenBot, pelo link público)' if eu is not None else '') + f" enviou {len(L)} apontamento(s) "
+    if not os.environ.get('REVIEW_WEBHOOK_URL', '').strip():
+        acordar(r, f"Revisão de vídeo \"{r['titulo']}\" (id {r['id']}): {autor}" + (' (de fora do OpenBot, pelo link público)' if eu is not None else '') + f" enviou {len(L)} apontamento(s) "
                f"sobre a v{ultima(r)}" + (f", {re_} reaberto(s)" if re_ else '') +
                (' (' + ', '.join(f'{n} {k}' for k, n in cats.items()) + ')' if cats else '') +
                (f", {ger} sobre o vídeo inteiro" if ger else '') + (f", com {nax} arquivo(s) anexado(s) para usar" if nax else '') + '.' +
@@ -621,6 +628,7 @@ def a_enviar(r, d, eu):
                                'texto': c['reaberto'] if c['status'] == 'reaberto' else c['texto']})
         c['status'] = 'enviado'
     r['envios'].append({'em': agora(), 'v': ultima(r), 'ids': [c['id'] for c in L]})
+    registrar_evento(r, 'rejected')
 
 
 def a_aprovar(r, d, eu):
@@ -639,7 +647,8 @@ def a_aprovar_video(r, d, eu):
         raise Erro('Quem aprova o vídeo inteiro é quem pediu o vídeo.')
     if any(c['status'] != 'aprovado' for c in r['apontamentos']):
         raise Erro('Ainda há apontamentos em aberto.')
-    acordar(r, f"Revisão de vídeo \"{r['titulo']}\" (id {r['id']}): {r['revisor']} aprovou a v{ultima(r)}. O vídeo está pronto; "
+    if not os.environ.get('REVIEW_WEBHOOK_URL', '').strip():
+        acordar(r, f"Revisão de vídeo \"{r['titulo']}\" (id {r['id']}): {r['revisor']} aprovou a v{ultima(r)}. O vídeo está pronto; "
                f"a revisão está encerrada. Antes de entregar, guarde na sua skill ou na sua memória o que funcionou neste vídeo." + (f"\nResponda em: {r['onde']}" if r.get('onde') else ''))
     r.update(status='aprovada', aprovada_em=agora())
     registrar_evento(r, 'approved')
