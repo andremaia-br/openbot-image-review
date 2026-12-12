@@ -6,7 +6,8 @@ e anexos/<apontamento>/ (arquivos que o revisor mandou para usar no vídeo).
 O cartão só funciona com a chave da revisão no caminho: https://.../revisao/<chave>/...
 O link público (revisao link) tem outra chave: quem é de fora do OpenBot diz o nome, comenta e envia; só vê e mexe no que é seu.
 """
-import argparse, base64, contextlib, fcntl, html, json, mimetypes, os, re, secrets, shutil, subprocess, sys, tempfile, threading, time, unicodedata
+import argparse, base64, contextlib, fcntl, html, json, mimetypes, os, re, secrets, shutil, subprocess, sys, tempfile, threading, time, unicodedata, uuid
+from datetime import datetime, timezone
 import urllib.error, urllib.parse, urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -30,6 +31,62 @@ class Erro(Exception):
 
 def agora():
     return time.strftime('%Y-%m-%dT%H:%M:%S%z')
+
+
+def registrar_evento(r, outcome):
+    if not os.environ.get('REVIEW_WEBHOOK_URL', '').strip():
+        return
+    evento = {'version': 1, 'id': str(uuid.uuid4()), 'type': 'review.completed',
+              'occurred_at': datetime.now(timezone.utc).isoformat(timespec='seconds').replace('+00:00', 'Z'),
+              'outcome': outcome, 'source': 'video-review'}
+    r.setdefault('_webhook_pending', []).append(evento)
+
+
+class SemRedirecionamento(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+_WEBHOOK_HTTP = urllib.request.build_opener(SemRedirecionamento)
+
+
+def webhook_url():
+    url = os.environ.get('REVIEW_WEBHOOK_URL', '').strip()
+    if not url:
+        return None
+    u = urllib.parse.urlsplit(url)
+    local = u.hostname in ('localhost', '127.0.0.1', '::1')
+    if (u.scheme != 'https' and not (u.scheme == 'http' and local)) or not u.hostname or u.username or u.password or u.query or u.fragment:
+        raise Erro('REVIEW_WEBHOOK_URL inválida; use HTTPS ou HTTP em loopback, sem credenciais, query ou fragmento.')
+    return url
+
+
+def entregar_pendentes(rid):
+    url = webhook_url()
+    if not url:
+        return None
+    r = revisao(rid)
+    for evento in r.get('_webhook_pending', []):
+        body = json.dumps(evento, separators=(',', ':')).encode()
+        headers = {'Content-Type': 'application/json', 'Idempotency-Key': evento['id']}
+        token = os.environ.get('REVIEW_WEBHOOK_TOKEN')
+        if token:
+            headers['Authorization'] = f'Bearer {token}'
+        req = urllib.request.Request(url, data=body, headers=headers, method='POST')
+        try:
+            with _WEBHOOK_HTTP.open(req, timeout=10):
+                pass
+        except urllib.error.HTTPError as e:
+            code = e.code
+            e.close()
+            return f'A decisão foi salva localmente, mas o webhook não confirmou a entrega (HTTP {code}); ela será tentada novamente.'
+        except (urllib.error.URLError, TimeoutError, OSError):
+            return 'A decisão foi salva localmente, mas o webhook não confirmou a entrega; ela será tentada novamente.'
+        def marcar_entregue(atual):
+            atual['_webhook_pending'] = [x for x in atual.get('_webhook_pending', []) if x['id'] != evento['id']]
+        mudar(rid, marcar_entregue)
+        r = revisao(rid)
+    return None
 
 
 # ---------- dados ----------
@@ -557,7 +614,8 @@ def a_enviar(r, d, eu):
     for c in L:
         if c.get('cat'):
             cats[CATEGORIAS[c['cat']]] = cats.get(CATEGORIAS[c['cat']], 0) + 1
-    acordar(r, f"Revisão de vídeo \"{r['titulo']}\" (id {r['id']}): {autor}" + (' (de fora do OpenBot, pelo link público)' if eu is not None else '') + f" enviou {len(L)} apontamento(s) "
+    if not os.environ.get('REVIEW_WEBHOOK_URL', '').strip():
+        acordar(r, f"Revisão de vídeo \"{r['titulo']}\" (id {r['id']}): {autor}" + (' (de fora do OpenBot, pelo link público)' if eu is not None else '') + f" enviou {len(L)} apontamento(s) "
                f"sobre a v{ultima(r)}" + (f", {re_} reaberto(s)" if re_ else '') +
                (' (' + ', '.join(f'{n} {k}' for k, n in cats.items()) + ')' if cats else '') +
                (f", {ger} sobre o vídeo inteiro" if ger else '') + (f", com {nax} arquivo(s) anexado(s) para usar" if nax else '') + '.' +
@@ -570,6 +628,7 @@ def a_enviar(r, d, eu):
                                'texto': c['reaberto'] if c['status'] == 'reaberto' else c['texto']})
         c['status'] = 'enviado'
     r['envios'].append({'em': agora(), 'v': ultima(r), 'ids': [c['id'] for c in L]})
+    registrar_evento(r, 'rejected')
 
 
 def a_aprovar(r, d, eu):
@@ -588,9 +647,11 @@ def a_aprovar_video(r, d, eu):
         raise Erro('Quem aprova o vídeo inteiro é quem pediu o vídeo.')
     if any(c['status'] != 'aprovado' for c in r['apontamentos']):
         raise Erro('Ainda há apontamentos em aberto.')
-    acordar(r, f"Revisão de vídeo \"{r['titulo']}\" (id {r['id']}): {r['revisor']} aprovou a v{ultima(r)}. O vídeo está pronto; "
+    if not os.environ.get('REVIEW_WEBHOOK_URL', '').strip():
+        acordar(r, f"Revisão de vídeo \"{r['titulo']}\" (id {r['id']}): {r['revisor']} aprovou a v{ultima(r)}. O vídeo está pronto; "
                f"a revisão está encerrada. Antes de entregar, guarde na sua skill ou na sua memória o que funcionou neste vídeo." + (f"\nResponda em: {r['onde']}" if r.get('onde') else ''))
     r.update(status='aprovada', aprovada_em=agora())
+    registrar_evento(r, 'approved')
     limpar_cache(r)
 
 
@@ -781,6 +842,12 @@ class H(BaseHTTPRequestHandler):
             out = estado(mudar(rid, lambda r: res.update(id=acao(r, d, eu))), eu)
             if isinstance(res.get('id'), str):
                 out['id'] = res['id']
+            try:
+                falha_webhook = entregar_pendentes(rid)
+            except Erro as e:
+                falha_webhook = f'A decisão foi salva localmente, mas a configuração do webhook é inválida: {e}'
+            if falha_webhook:
+                out['aviso_webhook'] = falha_webhook
             self.json(200, out)
         except Erro as e:
             self.json(409, {'erro': str(e)})
