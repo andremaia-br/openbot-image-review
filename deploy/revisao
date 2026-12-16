@@ -1,0 +1,6 @@
+#!/bin/sh
+# The video agents' command. Install as /usr/local/bin/revisao.
+export REVISAO_DADOS=/srv/revisao
+export REVISAO_URL=https://example.com/revisao/
+export REVISAO_REVISOR="Reviewer name"
+exec /usr/bin/python3 -I /opt/openbot-review/video.py "$@"

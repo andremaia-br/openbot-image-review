@@ -4,10 +4,10 @@ After=network.target
 
 [Service]
 User=openbot
-WorkingDirectory=/opt/openbot-image-review
+WorkingDirectory=/opt/openbot-review
 Environment=REVISAO_DADOS=/srv/revisao-imagem
 Environment=REVISAO_URL=https://example.com/revisao-imagem/
-ExecStart=/usr/bin/python3 -I /opt/openbot-image-review/imagem.py servir 127.0.0.1 8096
+ExecStart=/usr/bin/python3 -I /opt/openbot-review/imagem.py servir 127.0.0.1 8096
 Restart=always
 RestartSec=5
 NoNewPrivileges=true

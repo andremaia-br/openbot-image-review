@@ -1,4 +1,7 @@
-# Inside your site block:
+# Inside your site block. Set REVISAO_URL of each type to the same address.
 handle_path /revisao-imagem/* {
 	reverse_proxy 127.0.0.1:8096
+}
+handle_path /revisao/* {
+	reverse_proxy 127.0.0.1:8095
 }

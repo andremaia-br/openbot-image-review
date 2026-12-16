@@ -4,18 +4,17 @@ Cada revisão é uma pasta DADOS/<id>/ com revisao.json (estado), v<n>/ (versõe
 O cartão só abre com uma chave no caminho (https://.../<chave>/...); cada chave é de um revisor, que assina o que faz.
 Um tipo de revisão (imagem, vídeo) chama `configurar` e monta as próprias ações e comandos com estas peças.
 """
-import base64, contextlib, fcntl, html, json, os, re, secrets, sys, threading, time, unicodedata, urllib.error, urllib.request, uuid
+import base64, contextlib, fcntl, html, json, os, re, secrets, socket, sys, threading, time, unicodedata, urllib.error, urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from datetime import datetime, timezone
-from urllib.parse import urlsplit
+import transcricao
 
 AUTOMACAO = os.environ.get('REVISAO_AUTOMACAO', os.path.expanduser('~/.config/OpenBot/automation'))
 ABERTOS = ('rascunho', 'reaberto')  # o que o "Enviar" leva
 ID = re.compile(r'[a-z0-9][a-z0-9-]{0,60}')
 CHAVE = re.compile(r'[A-Za-z0-9_-]{20,64}')
 COR = re.compile(r'#[0-9a-fA-F]{6}')
-MIME = {'.js': 'text/javascript; charset=utf-8', '.json': 'application/json', '.jpg': 'image/jpeg', '.m4a': 'audio/mp4'}
-C = {}  # configuração do tipo: dados, url, web, rotulo ("Revisão de imagem"), cmd ("revisao-imagem"), obra ("a peça")
+MIME = {'.js': 'text/javascript; charset=utf-8', '.json': 'application/json', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp', '.m4a': 'audio/mp4', '.mp4': 'video/mp4'}
+C = {}  # configuração do tipo: dados, url, web, app ("app.js"), rotulo ("Revisão de imagem"), cmd ("revisao-imagem"), obra ("a peça"), estado (extras)
 
 
 class Erro(Exception):
@@ -43,7 +42,12 @@ def pasta(rid, *p):
 
 def ler_rev(rid):
     with open(pasta(rid, 'revisao.json')) as f:
-        return json.load(f)
+        r = json.load(f)
+    if 'revisores' not in r:  # revisão de vídeo de antes do núcleo: uma chave só, a do revisor
+        r['revisores'] = {r['chave']: r['revisor']}
+        for c in r['apontamentos']:
+            c.setdefault('de', c['autor'])
+    return r
 
 
 def gravar(rid, r):
@@ -189,10 +193,8 @@ def escrever(dst, dados):
 def acordar(r, texto):
     if not r.get('rotina'):
         raise Erro(f"O {r['agente_nome']} ainda não ligou esta revisão a uma rotina dele ({C['cmd']} ajustar {r['id']} --rotina ID).")
-    with open(os.path.join(AUTOMACAO, 'url')) as f:
-        base = f.read().strip()
-    with open(os.path.join(AUTOMACAO, 'headers')) as f:
-        nome, valor = f.read().strip().split(':', 1)
+    base = open(os.path.join(AUTOMACAO, 'url')).read().strip()
+    nome, valor = open(os.path.join(AUTOMACAO, 'headers')).read().strip().split(':', 1)
     req = urllib.request.Request(f"{base}/v1/agents/{r['agente']}/routines/{r['rotina']}/run", method='POST',
                                  data=json.dumps({'payload': texto}).encode(),
                                  headers={nome.strip(): valor.strip(), 'Content-Type': 'application/json'})
@@ -282,18 +284,14 @@ def enviar(r, d, quem):
     re_ = sum(c['status'] == 'reaberto' for c in L)
     fora = (f"\n{quem} revisa pelo link público, fora do OpenBot: não há conversa com essa pessoa; "
             f"a nova versão aparece no mesmo link quando você mandar.") if quem in r.get('links', []) else ''
-    if not C.get('review_webhook'):
-        acordar(r, f"{C['rotulo']} \"{r['titulo']}\" (id {r['id']}): {quem} enviou {len(L)} apontamento(s) sobre a v{ultima(r)}"
-                   + (f", {re_} reaberto(s)" if re_ else '') + '.' + fora + rodape(r))
+    acordar(r, f"{C['rotulo']} \"{r['titulo']}\" (id {r['id']}): {quem} enviou {len(L)} apontamento(s) sobre a v{ultima(r)}"
+               + (f", {re_} reaberto(s)" if re_ else '') + '.' + fora + rodape(r))
     for c in L:
         re1 = c['status'] == 'reaberto'
         c['historico'].append({'em': agora(), 'quem': quem, 'acao': 'reabriu' if re1 else 'enviou', 'v': c['v'],
                                'texto': c['reaberto'] if re1 else c['texto']})
         c['status'], c['atualizado'] = 'enviado', ms()
-    envio = {'em': agora(), 'quem': quem, 'v': ultima(r), 'ids': [c['id'] for c in L]}
-    if C.get('review_webhook'):
-        envio['webhook_evento'] = novo_webhook_evento('rejected')
-    r['envios'].append(envio)
+    r['envios'].append({'em': agora(), 'quem': quem, 'v': ultima(r), 'ids': [c['id'] for c in L]})
 
 
 def aprovar(r, d, quem):
@@ -309,73 +307,9 @@ def aprovar_tudo(r, d, quem):
     aberta(r)
     if any(c['status'] != 'aprovado' for c in r['apontamentos']):
         raise Erro('Ainda há apontamentos em aberto.')
-    if not C.get('review_webhook'):
-        acordar(r, f"{C['rotulo']} \"{r['titulo']}\" (id {r['id']}): {quem} aprovou a v{ultima(r)}. {C['obra'].capitalize()} está pront{C['obra'][0]}; "
-                   f"a revisão está encerrada." + onde(r))
-    concluir(r, quem)
-
-
-def concluir(r, quem):
-    """Registra uma conclusão sem depender da disponibilidade do destino opcional."""
-    evento = novo_webhook_evento('approved')
-    r.update(status='aprovada', concluida_em=evento['occurred_at'], conclusao_evento=evento,
-             aprovada_em=evento['occurred_at'], aprovada_por=quem)
-
-
-def novo_webhook_evento(outcome):
-    ocorrido = datetime.now(timezone.utc).isoformat(timespec='seconds').replace('+00:00', 'Z')
-    return {'id': str(uuid.uuid4()), 'outcome': outcome, 'occurred_at': ocorrido}
-
-
-def webhook_evento(evento):
-    """Envia o evento salvo; falha externa não reverte a operação local."""
-    cfg = C.get('review_webhook')
-    if not cfg or not evento:
-        return None
-    payload = {'version': 1, 'id': evento['id'], 'type': 'review.completed',
-               'occurred_at': evento['occurred_at'], 'outcome': evento['outcome'], 'source': 'image-review'}
-    headers = {'Content-Type': 'application/json', 'Idempotency-Key': evento['id']}
-    if cfg['token']:
-        headers['Authorization'] = f"Bearer {cfg['token']}"
-    req = urllib.request.Request(cfg['url'], data=json.dumps(payload, separators=(',', ':')).encode(),
-                                 headers=headers, method='POST')
-    try:
-        opener = urllib.request.build_opener(_SemRedirecionamento)
-        with opener.open(req, timeout=5):
-            return {'delivered': True}
-    except urllib.error.HTTPError as e:
-        e.close()
-        return {'delivered': False, 'error': f'HTTP {e.code}'}
-    except (OSError, ValueError):
-        return {'delivered': False, 'error': 'falha de conexão ou configuração'}
-
-
-def webhook_conclusao(r):
-    return webhook_evento(r.get('conclusao_evento'))
-
-
-class _SemRedirecionamento(urllib.request.HTTPRedirectHandler):
-    def redirect_request(self, req, fp, code, msg, headers, newurl):
-        return None
-
-
-def configurar_webhook():
-    url, token = os.environ.get('REVIEW_WEBHOOK_URL', '').strip(), os.environ.get('REVIEW_WEBHOOK_TOKEN', '')
-    if not url:
-        return None
-    try:
-        u = urlsplit(url)
-        local = u.hostname in ('localhost', '127.0.0.1', '::1')
-        _ = u.port  # valida porta fora do intervalo e formatos inválidos
-        if (any(ord(c) < 32 or c.isspace() for c in url) or
-                u.scheme not in (('http', 'https') if local else ('https',)) or not u.hostname or
-                u.username or u.password or u.fragment):
-            raise ValueError
-        if token and ('\r' in token or '\n' in token):
-            raise ValueError
-    except ValueError:
-        raise Erro('REVIEW_WEBHOOK_URL ou REVIEW_WEBHOOK_TOKEN inválido.')
-    return {'url': url, 'token': token}
+    acordar(r, f"{C['rotulo']} \"{r['titulo']}\" (id {r['id']}): {quem} aprovou a v{ultima(r)}. {C['obra'].capitalize()} está pront{C['obra'][0]}; "
+               f"a revisão está encerrada." + onde(r))
+    r.update(status='aprovada', aprovada_em=agora(), aprovada_por=quem)
 
 
 def corrigido(rid, aid, nota, pos=None):
@@ -392,12 +326,10 @@ def corrigido(rid, aid, nota, pos=None):
 
 
 # ---------- links públicos (revisores de fora do OpenBot) ----------
-# Só o revisor principal convida e revoga, pelo cartão ou pelo agente (`link`). A chave nasce só nesse pedido.
+# Qualquer revisor convida e revoga, pelo cartão ou pelo agente (`link`). A chave nasce só nesse pedido.
 
 def convidar(r, d, quem):
     aberta(r)
-    if quem != r['revisor']:
-        raise Erro('Só o revisor principal convida.')
     nome = ' '.join(str(d.get('nome') or '').split())[:60]
     if not nome:
         raise Erro('Escreva o nome de quem vai revisar.')
@@ -411,8 +343,6 @@ def convidar(r, d, quem):
 
 
 def revogar(r, d, quem):
-    if quem != r['revisor']:
-        raise Erro('Só o revisor principal revoga.')
     nome = d.get('nome')
     if nome not in r.get('links', []):
         raise Erro(f'{nome} não tem link público nesta revisão.')
@@ -428,11 +358,37 @@ def link(r, nome):
 def estado(r, quem, campos=()):
     base = ('id', 'v', 'texto', 'autor', 'de', 'strokes', 'status', 'nota', 'reaberto', 'atualizado')
     e = {'titulo': r['titulo'], 'agente': r['agente_nome'], 'eu': quem, 'status': r['status'], 'aprovada_em': r.get('aprovada_em'),
-         'versoes': [{k: v.get(k) for k in ('n', 'meta', 'nota')} for v in r['versoes']],
+         'versoes': [{k: v.get(k) for k in ('n', 'meta', 'nota', 'em')} for v in r['versoes']],
+         'transcricao_disponivel': transcricao.disponivel(),
          'apontamentos': [{k: c.get(k) for k in base + tuple(campos)} for c in r['apontamentos']]}
-    if quem == r['revisor'] and C.get('url'):  # os links só aparecem para o revisor principal
+    if C.get('url'):  # quem tem link pode tudo: vê e gera links também
         e['convites'] = [{'nome': n, 'url': link(r, n)} for n in r.get('links', [])]
+    if C.get('tipo') == 'imagem' and r['status'] == 'aberta':  # todo revisor salva versões
+        e['camadas'] = [v['n'] for v in r['versoes'] if os.path.isfile(pasta(r['id'], f"v{v['n']}", 'camadas.json'))]
+        e['edicao'] = 'versao'
+        e['guias'] = r.get('guias', {})
+        e['trocas'] = [{k: t.get(k) for k in ('id', 'quadro', 'camada', 'texto', 'quem', 'em', 'status', 'aplicada_v')} for t in r.get('trocas', [])]
+        e['propostas'] = [{k: p.get(k) for k in ('id', 'autor', 'base', 'em', 'status', 'v', 'meta')}
+                          for p in r.get('propostas', [])]
+    if C.get('estado'):
+        C['estado'](r, e)
+    e['app'] = versao_app()
     return e
+
+
+_APP = {}
+def versao_app():
+    """Versão da tela publicada (1ª linha do app.js); o cartão aberto se recarrega quando ela muda."""
+    p = os.path.join(C['web'], C.get('app', 'app.js'))
+    try:
+        t = os.path.getmtime(p)
+        if _APP.get('t') != t:
+            with open(p) as f:
+                m = re.match(r"window\.REVISAO_APP = '(\w+)'", f.readline())
+            _APP.update(t=t, v=m.group(1) if m else None)
+    except OSError:
+        return None
+    return _APP['v']
 
 
 # ---------- texto para o agente ----------
@@ -466,8 +422,10 @@ def historico(c):
 
 # ---------- servidor ----------
 
-def servidor(host, porta, rotas, acoes, campos=(), servir=True):
-    """`rotas(r, caminho)` devolve (arquivo, cache) para os arquivos do tipo; `acoes` são as ações POST do cartão."""
+def servidor(host, porta, rotas, acoes, campos=(), servir=True, privado=None, especial=None, envio=None):
+    """`rotas(r, caminho)` devolve (arquivo, cache[, baixar, tipo, cabeçalhos]) para os arquivos do tipo; `acoes` são as ações POST
+    do cartão. `envio(rid, quem, caminho, query, corpo, n)` recebe um arquivo grande sem passar pela memória e devolve a revisão,
+    ou None quando o caminho não é dele."""
 
     class H(BaseHTTPRequestHandler):
         protocol_version = 'HTTP/1.1'
@@ -491,7 +449,7 @@ def servidor(host, porta, rotas, acoes, campos=(), servir=True):
         def json(self, code, obj):
             self.corpo(code, json.dumps(obj, ensure_ascii=False).encode())
 
-        def arquivo(self, path, cache):
+        def arquivo(self, path, cache, baixar=None, tipo=None, extra=()):
             if not path or not os.path.isfile(path):
                 return self.corpo(404, b'')
             with open(path, 'rb') as f:
@@ -509,10 +467,14 @@ def servidor(host, porta, rotas, acoes, campos=(), servir=True):
                         return self.end_headers()
                     code = 206
                 self.send_response(code)
-                self.send_header('Content-Type', MIME.get(os.path.splitext(path)[1], 'application/octet-stream'))
+                self.send_header('Content-Type', tipo or MIME.get(os.path.splitext(path)[1], 'application/octet-stream'))
+                for k, val in extra:
+                    self.send_header(k, val)
                 self.send_header('Content-Length', str(end - start + 1))
                 self.send_header('Accept-Ranges', 'bytes')
                 self.send_header('Cache-Control', cache)
+                if baixar:
+                    self.send_header('Content-Disposition', f'attachment; filename="{baixar}"')
                 if code == 206:
                     self.send_header('Content-Range', f'bytes {start}-{end}/{size}')
                 self.end_headers()
@@ -542,10 +504,15 @@ def servidor(host, porta, rotas, acoes, campos=(), servir=True):
             if p == '':  # o link público: a tela inteira, fora do chat
                 return self.corpo(200, tela(f"{C['url']}{self.chave}/", ler_rev(rid)['titulo']).encode(), 'text/html; charset=utf-8')
             if p == 'app.js':
-                return self.arquivo(os.path.join(C['web'], 'app.js'), 'no-cache')
+                return self.arquivo(os.path.join(C['web'], C.get('app', 'app.js')), 'no-cache')
             r = ler_rev(rid)
             if p == 'api/estado':
                 return self.json(200, estado(r, quem, campos))
+            if privado and p.startswith('api/camadas/'):
+                try:
+                    return self.json(200, privado(r, quem, p))
+                except Erro as e:
+                    return self.json(403, {'erro': str(e)})
             m = re.fullmatch(r'ap/(a\d+(?:-recorte)?)\.jpg', p)
             if m:  # o cartão muda a URL a cada edição
                 return self.arquivo(pasta(rid, 'ap', m.group(1) + '.jpg'), 'max-age=31536000, immutable')
@@ -564,6 +531,33 @@ def servidor(host, porta, rotas, acoes, campos=(), servir=True):
             rid, quem, p = self.rota()
             if not rid:
                 return
+            if p == 'api/transcrever':
+                return self.transcrever(rid)
+            if envio:
+                try:
+                    n = int(self.headers.get('Content-Length') or -1)
+                    r = None if self.headers.get('Transfer-Encoding') else envio(rid, quem, p, self.path.partition('?')[2], self.rfile, n)
+                    if r is not None:
+                        return self.json(200, estado(r, quem, campos))
+                except Erro as e:
+                    self.close_connection = True
+                    return self.json(409, {'erro': str(e)})
+                except ValueError:
+                    self.close_connection = True
+                    return self.json(400, {'erro': 'Pedido inválido.'})
+            if especial and p == 'api/salvar_camadas':
+                try:
+                    n = int(self.headers.get('Content-Length') or 0)
+                    if n < 1 or n > 24 << 20 or self.headers.get('Transfer-Encoding'):
+                        self.close_connection = True
+                        return self.json(413, {'erro': 'Envio grande demais.'})
+                    d = json.loads(self.rfile.read(n))
+                    r = especial(rid, quem, d, self.chave)
+                    return self.json(200, estado(r, quem, campos))
+                except Erro as e:
+                    return self.json(409, {'erro': str(e)})
+                except (ValueError, TypeError, KeyError, OSError):
+                    return self.json(400, {'erro': 'Pedido inválido.'})
             acao = acoes.get(p[4:]) if p.startswith('api/') else None
             n = int(self.headers.get('Content-Length') or 0)
             if not acao or n > 12 << 20:
@@ -573,40 +567,76 @@ def servidor(host, porta, rotas, acoes, campos=(), servir=True):
                 d = json.loads(self.rfile.read(n) or b'{}')
                 if not isinstance(d, dict):
                     raise ValueError
-                r = ler_rev(rid)
-                evento = r.get('conclusao_evento')
-                repeticao = bool(C.get('review_webhook') and p == 'api/aprovar_tudo' and
-                                 evento and evento['outcome'] == 'approved')
-                envio_evento = None
-                if p == 'api/enviar' and C.get('review_webhook') and not pendentes(r, quem) and r.get('envios'):
-                    ultimo = next((envio for envio in reversed(r['envios']) if envio.get('quem') == quem), {})
-                    if (ultimo.get('webhook_evento') or {}).get('outcome') == 'rejected':
-                        repeticao, envio_evento = True, ultimo['webhook_evento']
-                if not repeticao:
-                    r = mudar(rid, lambda r: acao(r, d, quem))
-                resposta = estado(r, quem, campos)
-                if p == 'api/aprovar_tudo' and r.get('conclusao_evento'):
-                    resposta['webhook_entrega'] = webhook_conclusao(r)
-                elif p == 'api/enviar' and C.get('review_webhook'):
-                    if not envio_evento and r.get('envios'):
-                        envio_evento = r['envios'][-1].get('webhook_evento')
-                    if envio_evento:
-                        resposta['webhook_entrega'] = webhook_evento(envio_evento)
-                self.json(200, resposta)
+                res = {}
+                out = estado(mudar(rid, lambda r: res.update(x=acao(r, d, quem))), quem, campos)
+                if isinstance(res.get('x'), dict) and res['x'].get('id'):  # o apontamento novo: o cartão manda os anexos para ele
+                    out['id'] = res['x']['id']
+                self.json(200, out)
             except Erro as e:
                 self.json(409, {'erro': str(e)})
             except (ValueError, TypeError, KeyError, StopIteration):
                 self.json(400, {'erro': 'Pedido inválido.'})
+
+        def transcrever(self, rid):
+            r = ler_rev(rid)
+            if r['status'] != 'aberta':
+                self.close_connection = True
+                return self.json(409, {'erro': 'Esta revisão está fechada.'})
+            try:
+                n = int(self.headers.get('Content-Length') or 0)
+            except ValueError:
+                n = 0
+            if n < 1 or n > transcricao.MAX_BYTES or self.headers.get('Transfer-Encoding'):
+                self.close_connection = True
+                return self.json(413, {'erro': 'Áudio vazio ou grande demais (limite de 4 MiB).'})
+            mime = self.headers.get('Content-Type', '').split(';', 1)[0].strip().lower()
+            if mime not in transcricao.FORMATOS:
+                self.close_connection = True
+                return self.json(415, {'erro': 'Formato de áudio não aceito.'})
+            if not transcricao.disponivel():
+                self.close_connection = True
+                return self.json(503, {'erro': 'Transcrição indisponível neste servidor. Escreva o comentário no campo.'})
+            try:
+                prazo = time.monotonic() + 15
+                dados = bytearray()
+                try:
+                    while len(dados) < n:
+                        restante = prazo - time.monotonic()
+                        if restante <= 0:
+                            raise socket.timeout
+                        self.connection.settimeout(restante)
+                        parte = self.rfile.read1(min(65536, n - len(dados)))
+                        if not parte:
+                            break
+                        dados.extend(parte)
+                except socket.timeout:
+                    self.close_connection = True
+                    return self.json(408, {'erro': 'O envio do áudio demorou demais.'})
+                if len(dados) != n:
+                    self.close_connection = True
+                    return self.json(400, {'erro': 'Upload de áudio incompleto.'})
+                texto = transcricao.transcrever(dados, mime)
+                # Revogação ou fechamento durante a operação também corta a resposta.
+                if por_chave(self.chave)[0] != rid or ler_rev(rid)['status'] != 'aberta':
+                    return self.json(403, {'erro': 'Revisão indisponível.'})
+                return self.json(200, {'texto': texto})
+            except BlockingIOError as e:
+                return self.json(429, {'erro': str(e)})
+            except (ValueError, TimeoutError, FileNotFoundError) as e:
+                return self.json(400 if isinstance(e, ValueError) else 503, {'erro': str(e)})
+            except OSError:
+                return self.json(503, {'erro': 'Não foi possível transcrever o áudio.'})
 
         def log_message(self, fmt, *args):
             if getattr(self, 'command', None) != 'GET' or not getattr(self, 'path', '').endswith(('.jpg', '.m4a', '.json')):
                 sys.stderr.write(re.sub(r'/[A-Za-z0-9_-]{20,64}/', '/<chave>/', fmt % args) + '\n')
 
     os.makedirs(C['dados'], exist_ok=True)
-    httpd = ThreadingHTTPServer((host, porta), H)
-    if servir:
-        httpd.serve_forever()
-    return httpd
+    class S(ThreadingHTTPServer):
+        def handle_error(self, req, addr):  # o player cancela pedidos de vídeo ao pular: não é erro
+            if not isinstance(sys.exc_info()[1], (BrokenPipeError, ConnectionResetError)):
+                super().handle_error(req, addr)
+    S((host, porta), H).serve_forever()
 
 
 # ---------- cartão e comandos comuns ----------
@@ -618,7 +648,7 @@ def tela(base, titulo=None):
              '<meta name="referrer" content="no-referrer"><style>html,body{background:#0f1115;color:#e8eaf0}</style>') if pagina else ''
     return ('<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,'
             f'maximum-scale=1,user-scalable=no">{extra}</head><body><p style="opacity:.6">Carregando a revisão…</p>'
-            f"<script>window.REVISAO={{base:'{base}',pagina:{'true' if pagina else 'false'}}}</script><script src=\"{base}app.js\"></script></body></html>")
+            f"<script>window.REVISAO={{base:'{base}',pagina:{'true' if pagina else 'false'}}}</script><script>(s=>{{s.src='{base}app.js?v='+Date.now();document.body.appendChild(s)}})(document.createElement('script'))</script></body></html>")
 
 
 def chave_de(r, quem):
@@ -648,12 +678,18 @@ def cmd_cartao(a):
 
 
 def cmd_link(a):
-    """Link público de um revisor de fora do OpenBot, a pedido do revisor principal; --revogar corta o acesso na hora."""
-    acao = revogar if a.revogar else convidar
-    r = mudar(revisao(a.id)['id'], lambda r: acao(r, {'nome': a.para}, r['revisor']))
+    """Link público de um revisor de fora do OpenBot, que pode tudo no cartão; --revogar corta o acesso na hora e --novo troca o link."""
+    nome = ' '.join(a.para.split())[:60]
+
+    def fn(r):
+        if a.revogar or a.novo and nome in r.get('links', []):
+            revogar(r, {'nome': nome}, r['revisor'])
+        if not a.revogar:
+            convidar(r, {'nome': nome}, r['revisor'])
+    r = mudar(revisao(a.id)['id'], fn)
     if a.revogar:
-        return print(f'Link de {a.para} revogado. Os comentários que essa pessoa já enviou continuam na revisão.')
-    print(link(r, ' '.join(a.para.split())[:60]))
+        return print(f'Link de {nome} revogado. Os comentários que essa pessoa já enviou continuam na revisão.')
+    print(link(r, nome))
 
 
 def cmd_ajustar(a):
@@ -664,15 +700,26 @@ def cmd_ajustar(a):
         for k in ('titulo', 'rotina', 'onde', 'canal', 'nome'):
             if getattr(a, k) is not None:
                 r['agente_nome' if k == 'nome' else k] = getattr(a, k)
+        if a.revisor and a.revisor != r['revisor']:  # a chave do revisor principal passa a assinar com o nome novo
+            if a.revisor in r['revisores'].values():
+                raise Erro(f'{a.revisor} já revisa esta revisão.')
+            r['revisores'][chave_de(r, r['revisor'])] = r['revisor'] = a.revisor
     r = mudar(revisao(a.id)['id'], fn)
-    print(json.dumps({k: r.get(k) for k in ('id', 'titulo', 'agente_nome', 'rotina', 'onde', 'canal')}, ensure_ascii=False))
+    print(json.dumps({k: r.get(k) for k in ('id', 'titulo', 'agente_nome', 'rotina', 'onde', 'canal', 'revisor')}, ensure_ascii=False))
+
+
+def sem_acento(s):
+    return unicodedata.normalize('NFKD', s or '').encode('ascii', 'ignore').decode().lower()
 
 
 def cmd_lista(a):
+    busca = sem_acento(a.busca).split()
     for rid in ids():
         with contextlib.suppress(OSError, ValueError, KeyError):
             r = ler_rev(rid)
             if a.agente and r['agente'] != a.agente:
+                continue
+            if not all(w in sem_acento(' '.join(str(r.get(k) or '') for k in ('id', 'titulo', 'agente_nome', 'onde'))) for w in busca):
                 continue
             n = {}
             for c in r['apontamentos']:
@@ -680,14 +727,14 @@ def cmd_lista(a):
             print(f"{rid}\t{r['status']}\tv{ultima(r)}\t{r['agente_nome']}\t{r['titulo']}\t" + ', '.join(f'{v} {k}' for k, v in n.items()))
 
 
-def args_nova(x):
+def args_nova(x, nome=None, revisor=None):
     x.add_argument('--titulo', required=True)
     x.add_argument('--agente', required=True, help='seu ID de agente no OpenBot')
-    x.add_argument('--nome', required=True, help='seu nome como aparece para o revisor')
+    x.add_argument('--nome', required=not nome, default=nome, help='seu nome como aparece para o revisor')
     x.add_argument('--rotina', help='ID da sua rotina pausada que o "Enviar" dispara')
     x.add_argument('--onde', help='onde a revisão acontece (ex.: canal #campanha), para você responder lá')
     x.add_argument('--canal', help='ID do canal (openbot.list_channels) quando a revisão é de um canal: o aviso volta para lá')
-    x.add_argument('--revisor', required=True, help='nome de quem revisa')
+    x.add_argument('--revisor', required=not revisor, default=revisor, help='nome de quem revisa')
     x.add_argument('--nota', help='o que há nesta versão')
 
 
@@ -703,16 +750,19 @@ def comandos_comuns(s):
     x.set_defaults(f=cmd_cartao)
     x = s.add_parser('link', help='link público para alguém de fora do OpenBot revisar; o Enviar dessa pessoa avisa você')
     x.add_argument('id')
-    x.add_argument('--para', required=True, help='nome de quem vai revisar; cada comentário sai com esse nome')
-    x.add_argument('--revogar', action='store_true', help='corta o acesso desse link na hora')
+    x.add_argument('--para', default='Link externo', help='nome de quem vai revisar; cada comentário sai com esse nome')
+    g = x.add_mutually_exclusive_group()
+    g.add_argument('--revogar', '--desligar', action='store_true', help='corta o acesso desse link na hora')
+    g.add_argument('--novo', action='store_true', help='troca o link desse nome (o antigo para de funcionar)')
     x.set_defaults(f=cmd_link)
     x = s.add_parser('ajustar', help='muda título, rotina, onde, canal ou o seu nome')
     x.add_argument('id')
-    for k in ('titulo', 'rotina', 'onde', 'canal', 'nome'):
+    for k in ('titulo', 'rotina', 'onde', 'canal', 'nome', 'revisor'):
         x.add_argument('--' + k)
     x.set_defaults(f=cmd_ajustar)
     x = s.add_parser('lista', help='lista as revisões')
     x.add_argument('--agente')
+    x.add_argument('--busca', default='', help='palavras do título, do agente ou de onde (sem diferença de acento)')
     x.set_defaults(f=cmd_lista)
 
 

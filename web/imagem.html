@@ -73,11 +73,19 @@ body.compondo #strip,body.compondo #bar,body.compondo #add{display:none}
 .dica{font-size:12px;color:var(--mut);margin-top:8px}
 textarea{width:100%;min-height:90px;margin-top:10px;padding:12px;border-radius:10px;border:1px solid var(--line);background:var(--panel2);color:var(--tx);font-family:inherit;font-size:16px;line-height:1.4;resize:vertical}
 textarea:focus{outline:2px solid var(--ac);border-color:transparent}
+.voice-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}.voice-actions [hidden]{display:none}
+.voice-drop{margin-top:8px;padding:12px;border:1px dashed var(--line);border-radius:10px;color:var(--mut)}.voice-drop.dragging{border-color:var(--ac);background:rgba(79,140,255,.12)}
 .sl{display:flex;gap:10px;padding:8px 0;border-bottom:1px solid var(--line);font-size:14px}
 .sl b{flex:0 0 auto;color:var(--amb)}
 .ok{text-align:center;padding:24px 12px}.ok .big{font-size:42px}
 .toast{max-height:0;overflow:hidden;opacity:0;transition:.25s;text-align:center;font-weight:600;color:var(--grn)}
 .toast.show{max-height:40px;opacity:1;padding-top:8px}
+.toast{position:fixed;left:50%;top:12px;transform:translateX(-50%);z-index:1000;max-width:min(90vw,560px);background:rgba(12,16,26,.94);border:1px solid var(--rim);border-radius:999px;padding:0 16px;pointer-events:none}.toast.show{padding:8px 16px}
+#layerS.salvando .layer-grid{opacity:.45;pointer-events:none}
+#lTroca textarea{min-height:56px;margin:6px 0;font-size:13px}#lTroca[hidden]{display:none}
+#layerS.carregando .layer-stage{position:relative}#layerS.carregando .layer-stage::after{content:'Carregando camadas…';position:absolute;inset:0;display:grid;place-items:center;color:var(--mut);font-weight:600}#layerS.carregando .layer-controls{opacity:.45;pointer-events:none}
+a.chipb{text-decoration:none}
+.lguias{margin-top:10px;padding-top:8px;border-top:1px solid var(--line)}.lgh{display:flex;flex-wrap:wrap;align-items:center;gap:6px}.lgh b{margin-right:auto;font-size:13px}.lgh .btn{min-height:30px;padding:0 10px;font-size:12px}.lgh label{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--mut)}.lgh input{width:72px;min-height:30px;padding:4px 8px;border-radius:8px;border:1px solid var(--line);background:var(--panel2);color:var(--tx);font:inherit}.lguias .dica{margin:6px 0;font-size:12px}#gSel[hidden]{display:none}
 /* capa na conversa */
 #rev{display:none;position:relative;width:100%;max-width:480px;aspect-ratio:16/9;border-radius:14px;overflow:hidden;padding:0;background:#111;color:#fff;text-align:left;margin:0}
 #rev .tiles{position:absolute;inset:0;display:flex;gap:2px}
@@ -98,8 +106,24 @@ body.fechada #add,body.fechada #send{display:none}
 .convf{display:flex;gap:8px;margin-top:8px}.convf input{flex:1;min-width:0}
 .cv{padding:10px;border-radius:12px;background:var(--panel);margin-bottom:8px}.cv input{margin-top:6px;font-size:13px;color:var(--mut)}
 body.fechada .convf{display:none}
-body.pagina{background:var(--bg)}body.pagina #fechar{display:none}
+body.pagina{background:var(--bg)}body.pagina #fechar,body.pagina #janela{display:none}#janela{text-decoration:none;white-space:nowrap}@media(max-width:650px){#janela{width:40px;padding:0}#janela .rot{display:none}}
 body.pagina header{position:sticky;top:0;z-index:5}
+#fechar,#janela{flex:0 0 auto}
+.layer-scrim{display:none;position:fixed;inset:0;z-index:20;background:var(--bg);overflow:auto;padding:12px}
+.layer-scrim.open{display:block}.layer-shell{max-width:1300px;margin:auto}
+.layer-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:12px}.layer-head b{flex:1}
+.layer-grid{display:grid;grid-template-columns:minmax(0,1fr) 310px;gap:16px}
+.layer-stage{min-width:0;background:#252525;border-radius:12px;padding:12px;display:grid;place-items:center}
+.layer-stage canvas{display:block;max-width:100%;max-height:calc(100vh - 135px);width:auto;height:auto;touch-action:none;cursor:grab;background:repeating-conic-gradient(#ddd 0 25%,#fff 0 50%) 50%/20px 20px}
+.layer-controls{background:var(--panel);border-radius:12px;padding:12px;min-width:0}.layer-tabs,.layer-list{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+.layer-list{display:grid}.layer-list button{text-align:left;justify-content:flex-start}.layer-list button.on,.layer-tabs button.on{outline:2px solid var(--ac)}
+.layer-controls label{display:grid;gap:4px;margin:10px 0;font-size:13px}.layer-controls input{width:100%;min-height:40px;border:1px solid var(--line);border-radius:8px;background:var(--panel2);color:var(--tx);font:inherit;padding:6px}
+.scrub{height:22px;margin:-4px 0 12px;border-radius:6px;cursor:ew-resize;touch-action:none;position:relative;background:linear-gradient(90deg,var(--mut) 0 1px,transparent 1px) 0 50%/8px 10px repeat-x,var(--panel2)}
+.scrub::after{content:"";position:absolute;left:50%;top:3px;bottom:3px;width:2px;margin-left:-1px;border-radius:1px;background:var(--ac)}.scrub.on{background-color:var(--line)}
+.layer-actions{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}.layer-actions .btn:disabled{opacity:.4}
+.prop-mini{display:flex;gap:6px;margin:8px 0}.prop-mini img{height:72px;border-radius:6px}
+.prop-imgs{display:flex;gap:12px;flex-wrap:wrap;justify-content:center}.prop-imgs img{max-width:100%;max-height:calc(100vh - 90px);border-radius:8px}.layer-status{min-height:1.3em;color:var(--mut);font-size:13px}
+@media(max-width:650px){.layer-grid{grid-template-columns:1fr}.layer-stage canvas{max-height:46vh}.layer-scrim{padding:8px}}
 @media (max-width:440px){.seg button{padding:6px 9px}.btn{padding:0 11px}}
 @media (min-width:900px){
   main{grid-template-columns:minmax(0,1fr) 400px;align-items:stretch;min-height:calc(100vh - 58px - var(--st))}
@@ -107,12 +131,76 @@ body.pagina header{position:sticky;top:0;z-index:5}
   .list{position:relative;border-left:1px solid var(--line);padding:0}
   .lst{position:absolute;inset:0;overflow-y:auto;overscroll-behavior:contain;padding:6px 16px 16px}
 }
+/* Visual do Personal OS (tema escuro): fundo com halos, vidro nos controles, painéis translúcidos. */
+:root{--bg:#090d16;--panel:rgba(18,25,40,.72);--panel2:rgba(255,255,255,.065);--line:rgba(255,255,255,.13);--tx:#eef2fa;--mut:#a4b2c7;--ac:#7484ff;--red:#ff7d7d;--amb:#f2a65c;--grn:#4bc88c;
+  --rim:rgba(255,255,255,.14);--lens:linear-gradient(180deg,rgba(255,255,255,.20),rgba(255,255,255,.08));--lens-sh:0 3px 12px rgba(0,0,0,.34),inset 0 1px 0 rgba(255,255,255,.30),inset 0 -1px 0 rgba(0,0,0,.24);
+  --blur:blur(20px) saturate(185%);--card-sh:0 8px 26px rgba(0,0,0,.34),inset 0 1px 0 rgba(255,255,255,.12);
+  --mesh:radial-gradient(64vw 50vh at 10% -8%,rgba(76,126,243,.24),transparent 65%),radial-gradient(50vw 44vh at 92% 6%,rgba(164,98,255,.16),transparent 64%),radial-gradient(56vw 46vh at 50% 108%,rgba(37,165,111,.13),transparent 68%),linear-gradient(180deg,#0b101c 0%,#080c15 58%,#0a101d 100%);
+  color-scheme:dark}
+html,body{font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased}
+body:not(.compacto),body.pagina,.layer-scrim{background:var(--mesh) fixed}
+header{background:rgba(9,13,22,.72);backdrop-filter:blur(20px) saturate(160%);-webkit-backdrop-filter:blur(20px) saturate(160%);border-bottom:1px solid var(--rim)}
+.btn{border:0;background:rgba(255,255,255,.08);box-shadow:none;border-radius:10px;font-weight:600;transition:background .15s,color .15s}
+.btn:hover:not(:disabled){background:rgba(255,255,255,.14)}
+.btn.pri{background:var(--ac);color:#fff}.btn.pri:hover:not(:disabled){background:#8592ff}.btn.pri:disabled{background:rgba(255,255,255,.08)}
+.btn.grn{background:rgba(75,200,140,.14)}.btn.grn:hover{background:rgba(75,200,140,.22)}.btn.red{background:rgba(255,125,125,.13)}.btn.red:hover{background:rgba(255,125,125,.2)}
+.seg{background:rgba(255,255,255,.06);border-radius:10px;padding:2px}
+.seg button{border-radius:8px;transition:background .15s,color .15s}.seg button:hover:not(.on){color:var(--tx)}.seg button.on{background:rgba(255,255,255,.14);color:var(--tx)}
+.chipb{display:inline-flex;align-items:center;gap:6px;min-height:32px;border:0;border-radius:8px;background:rgba(255,255,255,.06);color:var(--mut);box-shadow:none;transition:background .15s,color .15s}
+.chipb:hover{background:rgba(255,255,255,.11);color:var(--tx)}.chipb.on{background:rgba(116,132,255,.2);color:#c7ceff}
+.visor{border-radius:1rem;border:1px solid var(--rim);box-shadow:0 16px 42px rgba(0,0,0,.44)}
+.card,.sheet,.cv,.layer-controls,.done.neutro{background:var(--panel);backdrop-filter:var(--blur);-webkit-backdrop-filter:var(--blur);border:1px solid var(--rim);border-radius:1.1rem;box-shadow:var(--card-sh)}
+.card.sel{border-color:var(--ac);box-shadow:var(--card-sh),0 0 0 1px var(--ac)}
+.sbar{background:transparent;border-bottom-color:var(--rim)}
+.ib2:hover,.ib2:active{background:var(--panel2)}
+.thumb,.strip button{border-radius:.7rem}
+.list{border-left-color:var(--rim)!important}
+textarea,.conv input,.layer-controls input{background:rgba(0,0,0,.22);border:1px solid var(--rim);border-radius:.78rem}
+textarea:focus,.conv input:focus,.layer-controls input:focus{outline:2px solid color-mix(in srgb,var(--ac) 70%,transparent);border-color:transparent}
+.done{border-radius:1.1rem;border:1px solid rgba(75,200,140,.25)}
+.layer-stage{background:rgba(0,0,0,.30);border:1px solid var(--rim);border-radius:1.1rem;box-shadow:var(--card-sh)}
+.layer-list button.on,.layer-tabs button.on{outline:0;background:rgba(116,132,255,.2);color:#dfe3ff}
+.scrub{background:linear-gradient(90deg,rgba(255,255,255,.35) 0 1px,transparent 1px) 0 50%/8px 10px repeat-x,rgba(0,0,0,.22);border:1px solid var(--rim);border-radius:999px}
+.scrub.on{background-color:rgba(116,132,255,.16)}
+#rev{border:1px solid var(--rim);box-shadow:0 16px 42px rgba(0,0,0,.44)}
+#rev .cta{background:linear-gradient(180deg,rgba(255,255,255,.96),rgba(255,255,255,.80));box-shadow:0 10px 30px rgba(0,0,0,.38),inset 0 1px 0 #fff}
+/* No chat, o OpenBot desenha seus botões (painel, fundo, tela cheia) no canto de cima à direita. */
+@media (prefers-reduced-motion:reduce){.btn,.seg button{transition:none}}
+/* Editor de camadas compacto: cabe na tela, lista com miniaturas, campos em duas colunas. */
+#layerS{overflow:hidden}body.editando{min-height:760px}
+#layerS .layer-shell{height:min(calc(100vh - 24px),720px);display:grid;grid-template-rows:auto minmax(0,1fr)}body.pagina #layerS .layer-shell{height:calc(100vh - 24px)}
+#layerS .layer-head{margin-bottom:10px}#layerS .layer-grid{min-height:0;grid-template-columns:minmax(0,1fr) 288px;gap:12px}
+#layerS .layer-stage{min-height:0;height:100%;overflow:hidden;padding:10px;grid-template:minmax(0,1fr)/minmax(0,1fr)}
+#layerS .layer-stage canvas{max-width:100%;max-height:100%}
+#layerS .layer-controls{min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:10px}
+#layerS .layer-tabs{margin-bottom:6px}#layerS .layer-tabs .btn{min-height:30px;padding:0 12px;font-size:13px}
+#layerS .dica{margin:0 0 8px;line-height:1.35}
+.layer-list{display:grid!important;grid-template-columns:repeat(auto-fill,minmax(50px,1fr));gap:6px;margin-bottom:8px}
+.lt{display:grid;gap:2px;padding:4px;border-radius:10px;background:rgba(255,255,255,.05);border:1px solid transparent;min-width:0}
+.lt img{width:100%;aspect-ratio:1;object-fit:contain;border-radius:6px;background:repeating-conic-gradient(#3a3f4b 0 25%,#2c303a 0 50%) 50%/10px 10px}
+.lt span{font-size:10px;line-height:1.2;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center}
+.lt:hover{background:rgba(255,255,255,.1)}.lt.on{border-color:var(--ac);background:rgba(116,132,255,.18)}.lt.on span{color:#dfe3ff}
+.layer-actions.ic{gap:4px;margin:0 0 6px;align-items:center}.layer-actions.ic .btn{min-height:32px;min-width:36px;padding:0 8px;font-size:15px}
+.layer-actions .sep{flex:1}
+.lfs{display:grid;grid-template-columns:1fr 1fr;gap:0 8px}
+.lfs label{margin:4px 0 3px!important;font-size:12px!important;color:var(--mut)}.lfs input{min-height:32px!important;padding:4px 8px!important}
+.lfs .scrub{height:16px;margin:0 0 4px}
+#layerS .layer-status{margin:4px 0 0;font-size:12px}
+@media(max-width:650px){#layerS .layer-shell{height:min(calc(100vh - 16px),860px)}#layerS .layer-grid{grid-template-columns:1fr;grid-template-rows:minmax(0,1.1fr) minmax(0,1fr)}}
+.chipb.perigo{color:#ff9d9d}.chipb.perigo:hover{background:rgba(255,125,125,.14)}
+/* No cartão do chat, o quadro cresce com o conteúdo: medidas em vh fazem o quadro e a arte se ajustarem sem parar. Lá, só px. */
+body:not(.pagina) .visor{max-height:620px}body:not(.pagina) main{min-height:0}
+body:not(.pagina) .prop-imgs img{max-height:640px}
+body:not(.pagina) #layerS .layer-shell{height:720px}
+@media (min-width:900px){body:not(.pagina) .visor{max-height:760px}}
+@media(max-width:650px){body:not(.pagina) #layerS .layer-shell{height:760px}}
 </style>
 </head>
 <body>
 <button id="rev"><span class="tiles" id="tiles"></span><span class="grad"></span><span class="cta">Fazer revisão</span><span class="info"><b id="revT"></b><small id="revInfo"></small></span></button>
 <header>
   <button class="btn" id="fechar" aria-label="Fechar a revisão">✕</button>
+  <a class="btn" id="janela" target="_blank" rel="noopener" title="Abre a revisão numa janela do navegador, com a tela toda">⧉<span class="rot"> Janela</span></a>
   <div class="ttl"><b id="tit"></b><small id="sub"></small></div>
   <div class="seg" id="vers"></div>
   <button class="btn pri" id="send" disabled>Enviar <span class="badge" id="nsend">0</span></button>
@@ -134,6 +222,9 @@ body.pagina header{position:sticky;top:0;z-index:5}
     </div>
     <div class="dica">Um dedo marca ou desenha. Dois dedos dão zoom e arrastam.</div>
     <textarea id="cTxt" placeholder="O que mudar aqui?"></textarea>
+    <div class="voice-actions"><button class="btn" id="vStart" type="button">Gravar voz</button><button class="btn" id="vStop" type="button" hidden>Parar gravação</button><button class="btn" id="vFile" type="button">Transcrever áudio</button><input id="vInput" type="file" accept="audio/webm,audio/mp4,audio/m4a,audio/ogg,audio/wav,audio/mpeg,.m4a,.mp3,.wav,.ogg,.webm" hidden></div>
+    <div class="voice-drop" id="vDrop" aria-label="Arraste um arquivo de áudio aqui para transcrever">Arraste um arquivo de áudio aqui ou use Transcrever áudio.</div>
+    <p id="vHint" class="dica"></p><p id="vStatus" class="dica" role="status" aria-live="polite"></p>
   </div>
 </div></div>
 <div class="scrim" id="sendS"><div class="sheet" id="sendBox"></div></div>
@@ -142,19 +233,45 @@ body.pagina header{position:sticky;top:0;z-index:5}
     <div id="alldone"></div>
     <div class="lh"><h2>Apontamentos</h2><span class="mut" id="cnt"></span></div>
     <div id="cards"></div>
+    <div class="conv" id="trocas" hidden>
+      <div class="lh"><h2>Trocas de camada</h2></div>
+      <div id="trocasL"></div>
+    </div>
+    <div class="conv" id="props" hidden>
+      <div class="lh"><h2>Propostas de edição</h2></div>
+      <p class="dica" id="propsD"></p>
+      <div id="propsL"></div>
+    </div>
     <div class="conv" id="conv" hidden>
       <div class="lh"><h2>Revisores de fora</h2></div>
-      <p class="dica">Gere um link para quem não usa o OpenBot. A pessoa revisa no navegador, e o Enviar dela avisa o agente. Só você vê esta parte.</p>
+      <p class="dica">Gere um link para quem não usa o OpenBot. A pessoa revisa e edita no navegador, com os mesmos poderes que você, e o Enviar dela avisa o agente.</p>
       <div id="convL"></div>
       <div class="convf"><input id="convN" placeholder="Nome de quem vai revisar" maxlength="60" autocomplete="off"><button class="btn pri" id="convB">Gerar link</button></div>
     </div>
   </div></section>
 </main>
+<div id="propS" class="layer-scrim" role="dialog" aria-modal="true" aria-label="Proposta de edição"><div class="layer-shell">
+  <div class="layer-head"><button class="btn" id="propClose">Fechar</button><b id="propT"></b></div>
+  <div id="propImgs" class="prop-imgs"></div>
+</div></div>
+<div id="layerS" class="layer-scrim" role="dialog" aria-modal="true" aria-label="Editor de camadas"><div class="layer-shell">
+  <div class="layer-head"><button class="btn" id="layerCancel">Cancelar</button><button class="btn pri" id="layerSave">Salvar nova versão</button><b id="layerTitle">Editar camadas</b></div>
+  <div class="layer-grid"><div class="layer-stage"><canvas id="layerCanvas" aria-label="Composição de camadas"></canvas></div>
+    <div class="layer-controls"><div id="layerTabs" class="layer-tabs"></div><p class="dica">Clique numa camada na arte ou abaixo. Arraste para mover, puxe um canto para mudar o tamanho e a bolinha de cima para girar (Shift gira de 15 em 15°). Clique fora para soltar.</p><div id="layerList" class="layer-list"></div><div class="layer-actions ic"><button class="btn" id="layerUp" title="Para frente" aria-label="Para frente">↑</button><button class="btn" id="layerDown" title="Para trás" aria-label="Para trás">↓</button><button class="btn" id="layerDup" title="Duplicar" aria-label="Duplicar">⧉</button><button class="btn" id="layerDel" title="Excluir camada (Delete)" aria-label="Excluir camada">🗑</button><span class="sep"></span><button class="btn" id="layerUndo" title="Desfazer" aria-label="Desfazer">↶</button><button class="btn" id="layerReset" title="Restaurar o original" aria-label="Restaurar">⟲</button></div><div class="lfs"><div class="lf"><label>X (px)<input id="layerX" type="number" min="-100000" max="100000" step="1"></label><div class="scrub" title="Arraste para os lados" aria-hidden="true"></div></div><div class="lf"><label>Y (px)<input id="layerY" type="number" min="-100000" max="100000" step="1"></label><div class="scrub" title="Arraste para os lados" aria-hidden="true"></div></div><div class="lf"><label>Giro (°)<input id="layerRotation" type="number" min="-36000" max="36000" step="1"></label><div class="scrub" title="Arraste para os lados" aria-hidden="true"></div></div><div class="lf"><label>Escala (%)<input id="layerScale" type="number" min="5" max="2000" step="1"></label><div class="scrub" title="Arraste para os lados" aria-hidden="true"></div></div><div class="lf"><label>Desfoque (px)<input id="layerBlur" type="number" min="0" max="100" step="1"></label><div class="scrub" title="Arraste para os lados" aria-hidden="true"></div></div></div>
+      <div id="lTroca" class="lguias" hidden><div class="lgh"><b>Trocar o conteúdo desta camada</b></div>
+        <textarea id="tTxt" rows="2" maxlength="2000" placeholder="O que o agente deve pôr no lugar? Posição, giro e tamanho ficam."></textarea>
+        <div class="lgh"><button class="btn" id="tPedir">Pedir ao agente</button></div></div>
+      <div class="lguias"><div class="lgh"><b>Guias</b><button class="btn" id="gH">＋ Horizontal</button><button class="btn" id="gV">＋ Vertical</button><button class="btn" id="gVer" aria-pressed="true">Ocultar</button></div>
+        <p class="dica">Arraste a linha para mover e a bolinha para inclinar (Shift: 15 em 15°). As camadas grudam nas guias retas. Delete apaga a guia escolhida.</p>
+        <div id="gSel" class="lgh" hidden><label>Inclinação (°)<input id="gAng" type="number" min="-90" max="90" step="0.5"></label><button class="btn" id="gDel">Excluir guia</button></div></div>
+      <p id="layerStatus" class="layer-status" role="status" aria-live="polite"></p>
+    </div></div>
+</div></div>
 <script>
 // No link público (fora do OpenBot) a tela é a página inteira: abre direto e não tem capa nem ✕.
 const PAGINA = !!window.REVISAO.pagina;
-const S = {view: 0, q: 1, versoes: [], list: [], titulo: '', agente: 'agente', eu: '', status: 'aberta'};
-let sel = null, comparar = false, cortina = .5, guiaSeg = false, guiaTer = false;
+const S = {view: 0, q: 1, versoes: [], list: [], titulo: '', agente: 'agente', eu: '', status: 'aberta', camadas: []};
+let sel = null, comparar = false, cortina = .5, guiaSeg = false, guiaTer = false, lupa = false, lupaP = null;
 const last = () => S.versoes.length ? S.versoes[S.versoes.length - 1].n : 0;
 const quadros = n => (S.versoes.find(x => x.n === n) || {meta: {quadros: []}}).meta.quadros;
 const fechada = () => S.status === 'aprovada';
@@ -163,7 +280,8 @@ const num = c => c.id.slice(1);
 const visiveis = () => S.list.filter(c => c.v <= S.view).sort((a, b) => a.q - b.q || num(a) - num(b));
 const pending = () => S.list.filter(c => ABERTOS.includes(c.status) && c.de === S.eu);
 const label = s => ({rascunho: 'não enviado', enviado: 'enviado', corrigido: 'corrigido pelo ' + S.agente, aprovado: 'aprovado', reaberto: 'reaberto'}[s]);
-const tela = (n, q) => `${BASE}v${n}/${q}.jpg`;
+const vimg = (n, arq) => { const v = S.versoes.find(x => x.n === n); return `${BASE}v${n}/${arq}${v && v.em ? '?' + v.em.replace(/\D/g, '') : ''}` };
+const tela = (n, q) => vimg(n, q + '.jpg');
 const byId = id => S.list.find(c => c.id === id);
 
 /* ---------- visor: imagem, zoom, cortina, guias, pontos e desenho ---------- */
@@ -230,6 +348,15 @@ function desenhar() {
     const s = sel && byId(sel); if (s && s.q === S.q && s.v <= S.view) riscar(ctx, s.strokes, w, h, V.ox, V.oy);
     for (const c of visiveis()) { const m = c.q === S.q && marcaDe(c); if (m) pino(m[0], m[1], num(c), COR_ST[c.status], c.id === sel) }
   }
+  if (lupa && lupaP && !compondo()) { // lupa: 3× sobre a imagem guardada, mais nítida que a tela
+    const [px, py] = lupaP, R = 80, s = w / V.img.naturalWidth, src = R / (3 * s);
+    const ix = (px - V.ox) / s, iy = (py - V.oy) / s, cy = lupaP.toque ? py - R - 24 : py;
+    ctx.save(); ctx.beginPath(); ctx.arc(px, cy, R, 0, 7); ctx.fillStyle = '#0a0b0e'; ctx.fill(); ctx.clip();
+    ctx.drawImage(V.img, ix - src, iy - src, 2 * src, 2 * src, px - R, cy - R, 2 * R, 2 * R); ctx.restore();
+    ctx.beginPath(); ctx.arc(px, cy, R, 0, 7); ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(255,255,255,.9)'; ctx.stroke();
+    ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(0,0,0,.5)'; ctx.beginPath(); ctx.arc(px, cy, R + 2, 0, 7); ctx.stroke();
+  }
+  cv.style.cursor = lupa && !compondo() ? 'none' : '';
   $('#zm').textContent = V.z > 1.01 ? Math.round(V.z * 100) + '%' : '';
   visor.style.touchAction = V.z > 1.01 || comparar || compondo() ? 'none' : 'pan-y'; // sem zoom, um dedo rola a página
 }
@@ -245,6 +372,7 @@ cv.addEventListener('pointerdown', e => {
   }
   if (P.size > 2) return;
   const [sx, sy] = ponto(e), q = naImagem(sx, sy);
+  if (lupa && !compondo()) { G = {tipo: 'lupa'}; lupaP = Object.assign([sx, sy], {toque: e.pointerType !== 'mouse'}); return desenhar() }
   G = {tipo: 'arrasto', x0: sx, y0: sy, ox: V.ox, oy: V.oy, t: performance.now(), moveu: false};
   if (compondo()) {
     if (tool === 'ponto') { pin = q.map(v => Math.max(0, Math.min(1, v))); G.tipo = 'ponto' }
@@ -253,6 +381,8 @@ cv.addEventListener('pointerdown', e => {
   desenhar();
 });
 cv.addEventListener('pointermove', e => {
+  if (lupa && !compondo() && (!G || G.tipo === 'lupa') && (e.pointerType === 'mouse' || P.has(e.pointerId))) {
+    lupaP = Object.assign(ponto(e), {toque: e.pointerType !== 'mouse'}); return desenhar() }
   if (!P.has(e.pointerId) || !G) return;
   P.set(e.pointerId, ponto(e));
   if (G.tipo === 'pinca' && P.size === 2) { const p = pinca(); V.z = Math.max(1, Math.min(12, G.z0 * p.d / G.d0)); V.ox = p.c[0] - G.u * K(); V.oy = p.c[1] - G.w * K(); limitar(); return desenhar() }
@@ -269,6 +399,7 @@ function soltar(e) {
   P.delete(e.pointerId);
   if (!G) return;
   if (G.tipo === 'pinca') { if (!P.size) G = null; else G = {tipo: 'nada'}; return }
+  if (G.tipo === 'lupa') { G = null; if (e.pointerType !== 'mouse') { lupaP = null; desenhar() } return }
   const toque = !G.moveu && performance.now() - G.t < 350, [sx, sy] = ponto(e);
   if (G.tipo === 'traco') { if (cur && cur.k !== 'livre' && Math.hypot(cur.p[1][0] - cur.p[0][0], cur.p[1][1] - cur.p[0][1]) < .01) strokes.pop(); cur = null }
   else if (G.tipo === 'cortina' && toque) cortina = cortina > .5 ? 0 : 1; // um toque alterna antes e depois
@@ -282,37 +413,18 @@ function soltar(e) {
   G = null; render();
 }
 cv.addEventListener('pointerup', soltar); cv.addEventListener('pointercancel', soltar);
-cv.addEventListener('wheel', e => { e.preventDefault(); const [sx, sy] = ponto(e); zoom(V.z * Math.exp(-e.deltaY * .0025), sx, sy); clearTimeout(cv.rt); cv.rt = setTimeout(render, 200) }, {passive: false});
+cv.addEventListener('pointerleave', () => { if (lupaP && !P.size) { lupaP = null; desenhar() } });
 
 /* ---------- servidor ---------- */
 function aplicar(e) {
+  if (novaTela(e)) return;
   const antes = last();
-  Object.assign(S, {titulo: e.titulo, agente: e.agente, eu: e.eu, status: e.status, aprovada_em: e.aprovada_em, versoes: e.versoes, list: e.apontamentos});
-  convites(e.convites);
+  Object.assign(S, {titulo: e.titulo, agente: e.agente, eu: e.eu, status: e.status, transcricao_disponivel: e.transcricao_disponivel, aprovada_em: e.aprovada_em, versoes: e.versoes, list: e.apontamentos, camadas: e.camadas || [], edicao: e.edicao, propostas: e.propostas || [], guias: e.guias || {}, trocas: e.trocas || []});
+  convites(e.convites); propostas(S.propostas); trocas(S.trocas);
   if (!S.view || (last() > antes && S.view === antes)) mostrar(last()); // a versão nova chegou: vai para ela
+  else if (!S.versoes.some(x => x.n === S.view)) mostrar(Math.min(S.view, last())); // a versão vista foi descartada
   else render();
 }
-
-/* ---------- links públicos: só o revisor principal recebe `convites` do servidor ---------- */
-function convites(L) {
-  $('#conv').hidden = !L;
-  if (!L) return;
-  const k = JSON.stringify(L); if ($('#convL').dataset.k === k) return; $('#convL').dataset.k = k;
-  $('#convL').innerHTML = L.map((c, i) => `<div class="cv"><b>${esc(c.nome)}</b><input readonly value="${esc(c.url)}" id="cvU${i}">
-    <div class="acts"><button class="btn" data-copiar="${i}">Copiar link</button><button class="btn red" data-revogar="${esc(c.nome)}">Revogar</button></div></div>`).join('');
-}
-async function copiar(inp) {
-  try { await navigator.clipboard.writeText(inp.value); toast('Link copiado') }
-  catch { inp.focus(); inp.setSelectionRange(0, inp.value.length); toast('Selecione e copie o link') }
-}
-function convidar() {
-  const nome = $('#convN').value.trim(), b = $('#convB');
-  if (!nome) return toast('Escreva o nome de quem vai revisar');
-  b.disabled = true;
-  api('convidar', {nome}).then(() => { $('#convN').value = ''; toast('Link criado. Copie e mande à pessoa.') }, falhou).finally(() => b.disabled = false);
-}
-$('#convB').onclick = convidar;
-$('#convN').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); convidar() } };
 
 /* ---------- lista e barra ---------- */
 function render() {
@@ -321,27 +433,31 @@ function render() {
   $('#revT').textContent = $('#tit').textContent = S.titulo;
   const nQ = quadros(last()).length, info = [S.agente, last() > 1 ? 'v' + last() : '', nQ > 1 ? nQ + ' imagens' : '',
     fechada() ? 'aprovada' : S.list.length ? `${S.list.length} apontamento${S.list.length > 1 ? 's' : ''}` : ''].filter(Boolean).join(' · ');
-  $('#revInfo').textContent = info; $('#sub').textContent = [PAGINA && S.eu ? 'você: ' + S.eu : S.agente, multi ? `imagem ${S.q} de ${Q.length}` : '', Q[S.q - 1] ? `${Q[S.q - 1].w}×${Q[S.q - 1].h}` : ''].filter(Boolean).join(' · ');
+  $('#revInfo').textContent = info; $('#sub').textContent = [PAGINA && S.eu ? 'você: ' + S.eu : S.agente, multi ? `${S.q} de ${Q.length}` + (Q[S.q - 1] && Q[S.q - 1].nome ? ` · ${Q[S.q - 1].nome}` : '') : '', Q[S.q - 1] ? `${Q[S.q - 1].w}×${Q[S.q - 1].h}` : ''].filter(Boolean).join(' · ');
   const tiles = quadros(last()).slice(0, 3);
-  if (tiles.length && $('#tiles').dataset.v !== String(last())) { $('#tiles').dataset.v = last(); $('#tiles').className = 'tiles' + (tiles.length === 1 ? ' um' : ''); $('#tiles').innerHTML = tiles.map((_, i) => `<img alt="" src="${BASE}v${last()}/${i + 1}-mini.jpg">`).join('') }
+  if (tiles.length && $('#tiles').dataset.v !== String(last())) { $('#tiles').dataset.v = last(); $('#tiles').className = 'tiles' + (tiles.length === 1 ? ' um' : ''); $('#tiles').innerHTML = tiles.map((_, i) => `<img alt="" src="${vimg(last(), `${i + 1}-mini.jpg`)}">`).join('') }
   document.body.classList.toggle('fechada', fechada());
   $('#add').style.display = podeComentar() ? '' : 'none';
   $('#nsend').textContent = n; $('#send').disabled = !n;
   $('#vers').innerHTML = S.versoes.length > 1 ? S.versoes.map(x => `<button data-v="${x.n}" class="${x.n === S.view ? 'on' : ''}">v${x.n}</button>`).join('') : '';
   $('#strip').innerHTML = multi ? Q.map((_, i) => { const k = L.filter(c => c.q === i + 1 && c.status !== 'aprovado').length;
-    return `<button data-q="${i + 1}" aria-label="Imagem ${i + 1}" class="${i + 1 === S.q ? 'on' : ''}"><img alt="" src="${BASE}v${S.view}/${i + 1}-mini.jpg"><span class="n">${i + 1}</span>${k ? `<span class="c">${k}</span>` : ''}</button>` }).join('') : '';
+    return `<button data-q="${i + 1}" aria-label="Imagem ${i + 1}" class="${i + 1 === S.q ? 'on' : ''}"><img alt="" src="${vimg(S.view, `${i + 1}-mini.jpg`)}"><span class="n">${i + 1}</span>${k ? `<span class="c">${k}</span>` : ''}</button>` }).join('') : '';
   const m = Q[S.q - 1];
   $('#bar').innerHTML = (V.prev ? `<button class="chipb ${comparar ? 'on' : ''}" id="bCmp">⇆ Comparar com v${S.view - 1}</button>` : '')
     + (comparar ? `<button class="chipb" id="bAlt">${cortina > .5 ? 'Ver v' + S.view : 'Ver v' + (S.view - 1)}</button>` : '')
     + (m && m.th / m.tw > 1.6 ? `<button class="chipb ${guiaSeg ? 'on' : ''}" id="bSeg">Área segura</button>` : '')
-    + `<button class="chipb ${guiaTer ? 'on' : ''}" id="bTer">Terços</button>` + (V.z > 1.01 ? `<button class="chipb" id="bFit">Ajustar</button>` : '');
+    + `<button class="chipb ${lupa ? 'on' : ''}" id="bLupa" aria-pressed="${lupa}"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg>Lupa</button>`
+    + `<button class="chipb ${guiaTer ? 'on' : ''}" id="bTer">Terços</button>` + (V.z > 1.01 ? `<button class="chipb" id="bFit">Ajustar</button>` : '')
+    + (S.camadas.includes(last()) && !fechada() ? `<button class="chipb" id="bLayers" title="Edita a v${last()}, a versão atual">${S.edicao === 'proposta' ? 'Propor edição' : 'Editar camadas'}</button>` : '')
+    + (m ? `<a class="chipb" id="bPng" href="${BASE}v${S.view}/${S.q}/baixar" target="_blank" rel="noopener" title="Baixa a imagem ${S.q} da v${S.view} no arquivo original">⬇ ${esc((m.ext || '.png').slice(1).toUpperCase())}</a>` : '')
+    + (S.edicao === 'versao' && S.versoes.length > 1 && !fechada() ? `<button class="chipb perigo" id="bDescV">Descartar v${S.view}</button>` : '');
   $('#cnt').textContent = L.length || '';
   const abertos = S.list.filter(c => c.status !== 'aprovado').length;
   $('#alldone').innerHTML = fechada() ? `<div class="done">✓ Peça aprovada${S.aprovada_em ? ' em ' + S.aprovada_em.slice(8, 10) + '/' + S.aprovada_em.slice(5, 7) : ''}.</div>`
     : S.versoes.length && S.view === last() && !abertos ? `<div class="done ${S.list.length ? '' : 'neutro'}">${S.list.length ? '✓ Todos os apontamentos aprovados.' : 'Se a peça já está pronta, sem apontamentos:'}<br><button class="btn grn" id="aprT">Aprovar a peça</button></div>` : '';
   $('#cards').innerHTML = L.length ? L.map(c => `
     <article class="card ${c.id === sel ? 'sel' : ''}" data-id="${c.id}">
-      <button class="thumb" data-go="${c.id}" aria-label="Ver o apontamento ${num(c)}"><img src="${c.area ? `${BASE}ap/${c.id}-recorte.jpg?${c.atualizado}` : `${BASE}v${c.v}/${c.q}-mini.jpg`}" alt="">${multi ? `<span class="t">${c.q}/${Q.length}</span>` : ''}</button>
+      <button class="thumb" data-go="${c.id}" aria-label="Ver o apontamento ${num(c)}"><img src="${c.area ? `${BASE}ap/${c.id}-recorte.jpg?${c.atualizado}` : vimg(c.v, `${c.q}-mini.jpg`)}" alt="">${multi ? `<span class="t">${c.q}/${Q.length}</span>` : ''}</button>
       <div class="body">
         <p><span class="num" style="background:${COR_ST[c.status]}">${num(c)}</span>${esc(c.texto) || '<span class="mut">(sem texto)</span>'}</p>
         <div class="meta"><span>${esc(c.autor)}${last() > 1 ? ` · v${c.v}` : ''}</span><span class="chip ${c.status}">${label(c.status)}</span>${c.cor ? `<span><i class="sw2" style="background:${c.cor}"></i> ${c.cor}</span>` : ''}<span class="ic">${icons(c)}</span></div>
@@ -382,15 +498,20 @@ document.addEventListener('click', e => {
   if (t.closest('#bCmp')) { comparar = !comparar; cortina = .5; return render() }
   if (t.closest('#bAlt')) { cortina = cortina > .5 ? 0 : 1; return render() }
   if (t.closest('#bSeg')) { guiaSeg = !guiaSeg; return render() }
+  if (t.closest('#bLupa')) { lupa = !lupa; lupaP = null; return render() }
   if (t.closest('#bTer')) { guiaTer = !guiaTer; return render() }
   if (t.closest('#bFit')) { ajustar(); return render() }
+  if (t.closest('#bLayers')) return abrirCamadas();
+  const dv = t.closest('#bDescV');
+  if (dv) {
+    const n = S.view;
+    if (!dv.dataset.sure) { dv.dataset.sure = 1; dv.textContent = `Descartar a v${n}? Toque de novo`; return }
+    dv.disabled = true;
+    return api('descartar_versao', {v: n}).then(() => { sel = null; mostrar(Math.min(n, last())); toast(`v${n} descartada.` + (n <= last() ? ' As versões seguintes foram renumeradas.' : '')) }, falhou);
+  }
   const ap = t.closest('#aprT');
   if (ap) { if (!ap.dataset.sure) { ap.dataset.sure = 1; ap.textContent = `Confirmar e avisar o ${S.agente}`; return }
-    ap.disabled = true; ap.textContent = 'Aprovando…'; return api('aprovar_tudo').then(r => { render(); toast(r.webhook_entrega?.delivered === false ? `Aprovada; webhook: ${r.webhook_entrega.error}` : 'Peça aprovada') }, e => { falhou(e); render() }) }
-  const cp = t.closest('[data-copiar]'); if (cp) return copiar($('#cvU' + cp.dataset.copiar));
-  const rv = t.closest('[data-revogar]');
-  if (rv) { if (!rv.dataset.sure) { rv.dataset.sure = 1; rv.textContent = 'Revogar? Toque de novo'; return }
-    rv.disabled = true; return api('revogar', {nome: rv.dataset.revogar}).then(() => toast('Link revogado'), falhou) }
+    ap.disabled = true; ap.textContent = 'Aprovando…'; return api('aprovar_tudo').then(() => toast('Peça aprovada'), e => { falhou(e); render() }) }
   const b = t.closest('[data-go],[data-edit],[data-del],[data-ok],[data-reopen],.card'); if (!b) return;
   const d = b.dataset;
   if (d.edit) return openComposer(byId(d.edit));
@@ -400,6 +521,8 @@ document.addEventListener('click', e => {
   focar(d.go || d.id);
 });
 document.addEventListener('keydown', e => {
+  if ($('#propS').classList.contains('open')) { if (e.key === 'Escape') $('#propS').classList.remove('open'); return }
+  if ($('#layerS').classList.contains('open')) { if (e.key === 'Escape') LE.l >= 0 || LE.g >= 0 ? ldesmarcar() : lcancelar(); return }
   if (e.target.matches('textarea,input') || $('.scrim.open')) { if (e.key === 'Escape') closeSheets(); return }
   if (document.body.classList.contains('compacto')) return;
   const n = quadros(S.view).length;
@@ -413,6 +536,7 @@ let editing = null, strokes = [], pin = null, color = '#ff4d5e', tool = 'ponto',
 const compondo = () => document.body.classList.contains('compondo');
 function ferramenta(k) { tool = k; document.querySelectorAll('.tk[data-k]').forEach(x => x.classList.toggle('on', x.dataset.k === k)) }
 function openComposer(c = null, reopen = false) {
+  voz.cancel(); voz.refresh();
   editing = c; reopenMode = reopen; comparar = false;
   if (c) { sel = c.id; if (c.q !== S.q || S.view !== last()) mostrar(last(), c.q) }
   const re = reopen || (c && c.status === 'reaberto');
@@ -429,7 +553,7 @@ $('#add').onclick = () => openComposer();
 document.querySelectorAll('.sw').forEach(b => b.onclick = () => { color = b.dataset.c; document.querySelectorAll('.sw').forEach(x => x.classList.toggle('on', x === b)) });
 document.querySelectorAll('.tk[data-k]').forEach(b => b.onclick = () => ferramenta(b.dataset.k));
 $('#dUndo').onclick = () => { if (strokes.length) strokes.pop(); else pin = null; desenhar() };
-function closeSheets() { pararEnvio(); document.querySelectorAll('.scrim').forEach(s => s.classList.remove('open')); document.body.classList.remove('compondo'); strokes = []; pin = null; cur = null; editing = null; render() }
+function closeSheets() { voz.cancel(); pararEnvio(); document.querySelectorAll('.scrim').forEach(s => s.classList.remove('open')); document.body.classList.remove('compondo'); strokes = []; pin = null; cur = null; editing = null; render() }
 $('#cCancel').onclick = closeSheets;
 async function composto(src, st, p) { // a imagem em alta com o desenho e o ponto: é o que o agente lê
   const im = new Image(); im.crossOrigin = 'anonymous'; im.src = src; await im.decode();
@@ -459,6 +583,7 @@ $('#send').onclick = () => {
 function fecharRevisao() { closeSheets(); sel = null; comparar = false; if (!PAGINA) document.body.classList.add('compacto'); render() }
 const abrir = () => { document.body.classList.remove('compacto'); medir(); render(); carregar(); document.body.scrollIntoView({block: 'start'}) };
 $('#fechar').onclick = fecharRevisao;
+$('#janela').href = BASE;
 if (PAGINA) { document.body.classList.add('pagina'); abrir() }
 else {
   document.body.classList.add('compacto');

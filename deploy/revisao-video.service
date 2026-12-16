@@ -1,0 +1,22 @@
+[Unit]
+Description=OpenBot Review: video (chat card server)
+After=network.target
+
+[Service]
+User=openbot
+WorkingDirectory=/opt/openbot-review
+Environment=REVISAO_DADOS=/srv/revisao
+Environment=REVISAO_URL=https://example.com/revisao/
+# On a VPS, open the card in the light version and prepare it on upload. Remove on a local install.
+Environment=REVISAO_LEVE=1
+ExecStart=/usr/bin/python3 -I /opt/openbot-review/video.py servir 127.0.0.1 8095
+Restart=always
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/srv/revisao
+
+[Install]
+WantedBy=multi-user.target

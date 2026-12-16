@@ -12,10 +12,49 @@ async function api(acao, dados) {
   const r = await fetch(API + acao, {method: 'POST', headers: {'Content-Type': 'text/plain;charset=UTF-8'}, body: JSON.stringify(dados || {})});
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(j.erro || `O servidor da revisão não respondeu (${r.status}).`);
-  aplicar(j);
-  return j;
+  aplicar(j); return j;
 }
 const carregar = () => fetch(API + 'estado', {cache: 'no-store'}).then(r => r.json()).then(aplicar).catch(() => toast('Sem conexão com o servidor da revisão'));
+
+/* Saiu versão nova da tela: recarrega. Se o cache ainda der a antiga, tenta de novo (até 3 vezes, espaçadas). Devolve true se vai recarregar já. */
+function novaTela(e) {
+  if (!e.app || !window.REVISAO_APP || e.app === window.REVISAO_APP || novaTela.feito) return false;
+  const m = window.name.match(/^rev:(\w+):(\d)$/), n = m && m[1] === e.app ? +m[2] : 0;
+  if (n >= 3) return false;
+  novaTela.feito = 1; window.name = `rev:${e.app}:${n + 1}`; setTimeout(() => location.reload(), n ? 61000 : 0);
+  return !n;
+}
+
+/* Links públicos: todo revisor vê, gera e revoga; quem recebe o link pode tudo. */
+function convites(L) {
+  $('#conv').hidden = !L;
+  if (!L) return;
+  const k = JSON.stringify(L); if ($('#convL').dataset.k === k) return; $('#convL').dataset.k = k;
+  $('#convL').innerHTML = L.map((c, i) => `<div class="cv"><b>${esc(c.nome)}</b><input readonly value="${esc(c.url)}" id="cvU${i}">
+    <div class="acts"><button class="btn" data-copiar="${i}">Copiar link</button><button class="btn red" data-revogar="${esc(c.nome)}">Revogar</button></div></div>`).join('');
+}
+/* No cartão do OpenBot a API de área de transferência é bloqueada; o copiar clássico, no mesmo clique, funciona. */
+function copiar(inp) {
+  inp.focus(); inp.select(); inp.setSelectionRange(0, inp.value.length);
+  let ok = false; try { ok = document.execCommand('copy') } catch {}
+  if (ok) return toast('Link copiado');
+  (navigator.clipboard ? navigator.clipboard.writeText(inp.value) : Promise.reject())
+    .then(() => toast('Link copiado'), () => toast('Link selecionado: copie com ⌘C ou Ctrl+C'));
+}
+function convidar() {
+  const nome = $('#convN').value.trim(), b = $('#convB');
+  if (!nome) return toast('Escreva o nome de quem vai revisar');
+  b.disabled = true;
+  api('convidar', {nome}).then(() => { $('#convN').value = ''; toast('Link criado. Copie e mande à pessoa.') }, falhou).finally(() => b.disabled = false);
+}
+$('#convB').onclick = convidar;
+$('#convN').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); convidar() } };
+document.addEventListener('click', e => {
+  const cp = e.target.closest('[data-copiar]'); if (cp) return copiar($('#cvU' + cp.dataset.copiar));
+  const rv = e.target.closest('[data-revogar]'); if (!rv) return;
+  if (!rv.dataset.sure) { rv.dataset.sure = 1; rv.textContent = 'Revogar? Toque de novo'; return }
+  rv.disabled = true; api('revogar', {nome: rv.dataset.revogar}).then(() => toast('Link revogado'), falhou);
+});
 
 /* desenho: traço livre, seta, retângulo ou elipse -> polilinhas em coordenadas 0..1; `ar` = largura/altura */
 const ELLIPSE = (cx, cy, rx, ry) => Array.from({length: 41}, (_, i) => [cx + rx * Math.cos(i / 40 * 2 * Math.PI), cy + ry * Math.sin(i / 40 * 2 * Math.PI)]);
@@ -49,16 +88,8 @@ function abrirEnvio(L, linha, agente) {
     pararEnvio();
     const go = $('#go'); go.disabled = true; go.textContent = 'Enviando…'; $('#sCont').textContent = '';
     try {
-      const resultado = await api('enviar');
-      if (resultado.webhook_entrega?.delivered === false) {
-        $('#sendBox .sec').insertAdjacentHTML('beforeend', `<p class="erro">Feedback salvo. A entrega falhou (${esc(resultado.webhook_entrega.error)}). Toque em Tentar de novo para reenviar.</p>`);
-        go.disabled = false; go.textContent = 'Tentar de novo';
-        return;
-      }
-      const texto = resultado.webhook_entrega
-        ? 'O feedback desta versão foi entregue. A revisão continua aberta para a próxima rodada.'
-        : `O ${esc(agente)} recebeu ${plural} e foi avisado.<br>A nova versão aparece aqui quando ele mandar.`;
-      $('#sendBox').innerHTML = `<div class="ok"><div class="big">✓</div><h3>Enviado</h3><p class="mut">${texto}</p></div>`;
+      await api('enviar');
+      $('#sendBox').innerHTML = `<div class="ok"><div class="big">✓</div><h3>Enviado</h3><p class="mut">O ${esc(agente)} recebeu ${plural} e foi avisado.<br>A nova versão aparece aqui quando ele mandar.</p></div>`;
       setTimeout(() => { if ($('#sendS').classList.contains('open')) fecharRevisao() }, 2000);
     } catch (e) {
       $('#sendBox .sec').insertAdjacentHTML('beforeend', `<p class="erro">${esc(e.message)}</p>`);
