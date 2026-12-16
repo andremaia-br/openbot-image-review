@@ -1,0 +1,100 @@
+#!/usr/bin/env node
+// Adaptador local: WAV PCM16 mono/16 kHz -> worker já instalado no OpenBot.
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const {fork, spawn} = require('node:child_process');
+
+const resources = '/Applications/OpenBot.app/Contents/Resources';
+const runtime = path.join(resources, 'voice/runtime');
+const host = path.join(resources, 'app.asar.unpacked/out/main/voice-transcription-host.js');
+const addonPath = path.join(runtime, 'sherpa-onnx.node');
+const speechDetector = path.join(runtime, 'silero_vad_v5.onnx');
+const modelDirectory = path.join(os.homedir(), 'Library/Application Support/OpenBot/runtimes/whisper-turbo-int8');
+const legacy = path.join(os.homedir(), '.local/bin/transcrever');
+const deadline = Date.now() + 94000; // A camada externa encerra a operação aos 100 s.
+const diagnostic = process.env.REVISAO_TRANSCRIBER_DIAG === '1';
+const report = reason => { if (diagnostic) process.stderr.write(`transcrever-revisao: fallback (${reason})\n`); };
+let child;
+let old;
+function stopLegacy() { if (old?.pid) { try { process.kill(-old.pid, 'SIGKILL'); } catch {} } old = null; }
+for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => { child?.kill('SIGKILL'); stopLegacy(); process.exit(1); });
+
+function pcmFromWav(file) {
+  const wav = fs.readFileSync(file);
+  if (wav.length < 44 || wav.toString('ascii', 0, 4) !== 'RIFF' || wav.toString('ascii', 8, 12) !== 'WAVE') throw Error('invalid-wav');
+  let format, data;
+  for (let offset = 12; offset + 8 <= wav.length;) {
+    const size = wav.readUInt32LE(offset + 4);
+    const start = offset + 8, end = start + size;
+    if (end > wav.length) throw Error('invalid-wav');
+    const kind = wav.toString('ascii', offset, offset + 4);
+    if (kind === 'fmt ' && size >= 16) format = {codec: wav.readUInt16LE(start), channels: wav.readUInt16LE(start + 2),
+      rate: wav.readUInt32LE(start + 4), byteRate: wav.readUInt32LE(start + 8), align: wav.readUInt16LE(start + 12), bits: wav.readUInt16LE(start + 14)};
+    if (kind === 'data') data = [start, end];
+    offset = end + (size & 1);
+  }
+  if (!format || !data || format.codec !== 1 || format.channels !== 1 || format.rate !== 16000 ||
+      format.byteRate !== 32000 || format.align !== 2 || format.bits !== 16 ||
+      data[1] <= data[0] || (data[1] - data[0]) % 2 || data[1] - data[0] > 60 * 32000) throw Error('invalid-wav');
+  // Buffer pode chegar ao worker com byteOffset ímpar via IPC avançado.
+  return new Uint8Array(wav.subarray(data[0], data[1]));
+}
+
+function fallback(file, reason) {
+  report(reason);
+  if (!fs.existsSync(legacy)) throw Error('legacy-unavailable');
+  const remaining = deadline - Date.now();
+  if (remaining <= 0) throw Error('timeout');
+  return new Promise((resolve, reject) => {
+    old = spawn(legacy, [file], {stdio: ['ignore', 'pipe', 'ignore'], env: process.env, detached: true});
+    let output = '', done = false;
+    const finish = (err, value) => { if (done) return; done = true; clearTimeout(timer); err ? reject(err) : resolve(value); };
+    const timer = setTimeout(() => { stopLegacy(); finish(Error('timeout')); }, remaining);
+    old.stdout.on('data', part => { output += part.toString('utf8'); if (output.length > 16384) { stopLegacy(); finish(Error('legacy-output-too-large')); } });
+    old.on('error', () => finish(Error('legacy-unavailable')));
+    old.on('close', code => { old = null; code === 0 ? finish(null, output.trim()) : finish(Error('legacy-failed')); });
+  });
+}
+
+function worker(pcm) {
+  return new Promise((resolve, reject) => {
+    let done = false;
+    const finish = (error, value) => {
+      if (done) return;
+      done = true; clearTimeout(timer);
+      if (error) child?.kill('SIGKILL');
+      else child?.disconnect(); // O host sai ao receber disconnect.
+      child = null;
+      error ? reject(error) : resolve(value);
+    };
+    child = fork(host, [], {cwd: runtime, serialization: 'advanced', stdio: ['ignore', 'ignore', 'ignore', 'ipc']});
+    const timer = setTimeout(() => finish(Error('worker-timeout')), Math.min(55000, Math.max(1, deadline - Date.now() - 1000)));
+    child.on('error', () => finish(Error('worker-error')));
+    child.on('exit', () => finish(Error('worker-exit')));
+    child.on('message', result => {
+      if (!result || result.id !== 1) return;
+      if (result.error) finish(Error('worker-' + String(result.error).replace(/[^a-z-]/g, '')));
+      else if (typeof result.text === 'string') finish(null, result.text.trim());
+      else finish(Error('worker-response'));
+    });
+    child.send({id: 1, addonPath, speechDetector, pcm, modelDirectory, engine: 'whisper', language: 'pt',
+      leadingSilenceSamples: 8000, numThreads: 4, sessionConfig: 'no-arena.cfg'}, error => { if (error) finish(Error('worker-send')); });
+  });
+}
+
+async function main() {
+  const file = process.argv[2];
+  if (process.argv.length !== 3 || !file) throw Error('usage');
+  const pcm = pcmFromWav(file);
+  const required = [host, addonPath, speechDetector, 'turbo-encoder.int8.onnx', 'turbo-decoder.onnx', 'turbo-tokens.txt'].map((p, i) => i < 3 ? p : path.join(modelDirectory, p));
+  let result;
+  if (required.every(p => fs.existsSync(p))) {
+    try { result = await worker(pcm); }
+    catch (error) { result = await fallback(file, error.message); }
+  } else result = await fallback(file, 'worker-files-missing');
+  // Resposta vazia do VAD é definitiva; não repetir no transcritor anterior.
+  process.stdout.write((result || '(sem fala detectada)') + '\n');
+}
+main().catch(error => { if (diagnostic) process.stderr.write(`transcrever-revisao: ${error.message}\n`); process.exitCode = 1; })
+  .finally(() => { child?.kill('SIGKILL'); stopLegacy(); });
