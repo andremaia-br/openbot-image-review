@@ -636,7 +636,10 @@ def servidor(host, porta, rotas, acoes, campos=(), servir=True, privado=None, es
         def handle_error(self, req, addr):  # o player cancela pedidos de vídeo ao pular: não é erro
             if not isinstance(sys.exc_info()[1], (BrokenPipeError, ConnectionResetError)):
                 super().handle_error(req, addr)
-    S((host, porta), H).serve_forever()
+    httpd = S((host, porta), H)
+    if servir:
+        httpd.serve_forever()
+    return httpd
 
 
 # ---------- cartão e comandos comuns ----------

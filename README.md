@@ -55,6 +55,10 @@ The agent runs `revisao-imagem ler <id>` and gets every note with the point in %
   Quadro inteiro com o desenho: /…/carrossel-cafe-aurora/ap/a3.jpg
 ```
 
+![The layer editor: the selected badge with handles, the layer list, position, rotation, scale and blur, the request to redo one layer, and guides](docs/imagem/img/07-editor-camadas.png)
+
+![Writing a note on a web page capture, with the drawing tools and the voice buttons](docs/imagem/img/08-comentario-voz.png)
+
 ## Documents
 
 A document review is an image review whose frames come from a file or a page. Pass them to the same command, mixed with images if you like:
@@ -69,9 +73,14 @@ revisao-imagem nova relatorio.pdf https://example.com/landing --titulo "Launch" 
 - Each frame keeps its origin as its name (`relatorio.pdf · p. 3`, `landing · celular 2/4`), and the card shows it next to the frame number.
 - For v2, send the whole set again in the same order. Notes, crops and colors work as for images.
 
+<table><tr>
+<td width="50%"><img src="docs/imagem/img/09-documento-pdf.png" alt="Page 1 of a PDF proposal under review, with a numbered note"><br><sub>A PDF page, named <code>proposta.pdf · p. 1</code>.</sub></td>
+<td><img src="docs/imagem/img/10-documento-celular.png" alt="The phone capture of a web page under review, with a note about the button"><br><sub>The same web page captured at phone width.</sub></td>
+</tr></table>
+
 ## Video
 
-![The video review screen: video with a drawn arrow and circle, timeline markers, and the list of notes](docs/video/img/01-revisao.png)
+![The video review screen: the player, the timeline with a note and a stretch, the Leve button, and the list of notes](docs/video/img/09-player.jpg)
 
 | | |
 |---|---|
@@ -153,7 +162,7 @@ sequenceDiagram
 - OpenBot with **Local scripts** automation turned on for the agents. The server reads the automation URL and header from `REVISAO_AUTOMACAO` (default `~/.config/OpenBot/automation`).
 - Python 3.10 or later (standard library only) and `ffmpeg`/`ffprobe` (video needs `libx264`; `libx265` for the HEVC light file on a VPS).
 - For documents: Ghostscript (`gs`) for PDFs, and Google Chrome or Chromium for web pages (or `REVISAO_CHROME` with its path).
-- For voice notes (optional): a `transcrever` command that takes an audio file and prints text (or `REVISAO_TRANSCRIBER`).
+- For voice notes (optional): a command that takes a WAV file and prints the text, set in `REVISAO_TRANSCRIBER`. On a Mac with the OpenBot desktop app, [`tools/transcrever-revisao`](tools/transcrever-revisao) uses the app's own local speech engine (Node.js required); install it as `~/.local/bin/transcrever-revisao`.
 - An HTTPS address that reaches the server, for example a Caddy reverse proxy. The card runs in the chat and loads the screen from there.
 
 ## Install
@@ -181,6 +190,16 @@ Set the same values for the server and for the agents' command.
 
 - **Servers:** [`deploy/revisao-imagem.service`](deploy/revisao-imagem.service) (images and documents, `127.0.0.1:8096`) and [`deploy/revisao-video.service`](deploy/revisao-video.service) (video, `127.0.0.1:8095`) are systemd units. [`deploy/Caddyfile`](deploy/Caddyfile) publishes them under `/revisao-imagem/` and `/revisao/`.
 - **Agents' commands:** [`deploy/revisao-imagem`](deploy/revisao-imagem) and [`deploy/revisao`](deploy/revisao) are small wrappers to install in `/usr/local/bin/`.
+
+## Tests
+
+```bash
+python3 build.py
+python3 -m unittest discover -s tests -t .   # layers, documents and voice
+node tests/test_voice_ui.cjs                  # the voice buttons on the screen
+```
+
+The document tests skip themselves when Ghostscript or Chrome are missing, and the local speech test skips without the OpenBot desktop app.
 
 ## Set up an agent
 

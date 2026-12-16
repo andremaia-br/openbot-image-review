@@ -55,6 +55,10 @@ O agente roda `revisao-imagem ler <id>` e recebe cada apontamento com o ponto em
   Quadro inteiro com o desenho: /…/carrossel-cafe-aurora/ap/a3.jpg
 ```
 
+![O editor de camadas: o selo escolhido com as alças, a lista de camadas, posição, giro, escala e desfoque, o pedido para refazer uma camada e as guias](docs/imagem/img/07-editor-camadas.png)
+
+![Escrevendo um apontamento numa captura de página web, com as ferramentas de desenho e os botões de voz](docs/imagem/img/08-comentario-voz.png)
+
 ## Documentos
 
 A revisão de documento é uma revisão de imagem cujos quadros vêm de um arquivo ou de uma página. Passe-os no mesmo comando, misturados com imagens se quiser:
@@ -69,9 +73,14 @@ revisao-imagem nova relatorio.pdf https://example.com/lancamento --titulo "Lanç
 - Cada quadro leva a origem como nome (`relatorio.pdf · p. 3`, `lancamento · celular 2/4`), e o cartão mostra esse nome ao lado do número do quadro.
 - Na v2, mande o conjunto inteiro de novo, na mesma ordem. Apontamentos, recortes e cores funcionam como nas imagens.
 
+<table><tr>
+<td width="50%"><img src="docs/imagem/img/09-documento-pdf.png" alt="Página 1 de uma proposta em PDF em revisão, com um apontamento numerado"><br><sub>Uma página de PDF, com o nome <code>proposta.pdf · p. 1</code>.</sub></td>
+<td><img src="docs/imagem/img/10-documento-celular.png" alt="A captura de celular de uma página web em revisão, com um apontamento sobre o botão"><br><sub>A mesma página web fotografada na largura de celular.</sub></td>
+</tr></table>
+
 ## Vídeo
 
-![A tela de revisão de vídeo: vídeo com seta e círculo desenhados, marcas na linha do tempo e a lista de apontamentos](docs/video/img/01-revisao.png)
+![A tela de revisão de vídeo: o player, a linha do tempo com um apontamento e um trecho, o botão Leve e a lista de apontamentos](docs/video/img/09-player.jpg)
 
 | | |
 |---|---|
@@ -153,7 +162,7 @@ sequenceDiagram
 - OpenBot com a automação **Local scripts** ligada para os agentes. O servidor lê a URL e o cabeçalho da automação em `REVISAO_AUTOMACAO` (padrão `~/.config/OpenBot/automation`).
 - Python 3.10 ou mais novo (só a biblioteca padrão) e `ffmpeg`/`ffprobe` (o vídeo precisa de `libx264`; `libx265` para o arquivo leve HEVC numa VPS).
 - Para documentos: Ghostscript (`gs`) para PDF, e Google Chrome ou Chromium para páginas web (ou `REVISAO_CHROME` com o caminho).
-- Para apontamento por voz (opcional): um comando `transcrever` que recebe um arquivo de áudio e imprime o texto (ou `REVISAO_TRANSCRIBER`).
+- Para apontamento por voz (opcional): um comando que recebe um arquivo WAV e imprime o texto, indicado em `REVISAO_TRANSCRIBER`. Num Mac com o app OpenBot, [`tools/transcrever-revisao`](tools/transcrever-revisao) usa o motor de voz local do próprio app (precisa do Node.js); instale como `~/.local/bin/transcrever-revisao`.
 - Um endereço HTTPS que chegue ao servidor, por exemplo um proxy reverso Caddy. O cartão roda no chat e carrega a tela de lá.
 
 ## Instalação
@@ -181,6 +190,16 @@ Use os mesmos valores no servidor e no comando dos agentes.
 
 - **Servidores:** [`deploy/revisao-imagem.service`](deploy/revisao-imagem.service) (imagens e documentos, `127.0.0.1:8096`) e [`deploy/revisao-video.service`](deploy/revisao-video.service) (vídeo, `127.0.0.1:8095`) são unidades do systemd. [`deploy/Caddyfile`](deploy/Caddyfile) publica os dois em `/revisao-imagem/` e `/revisao/`.
 - **Comandos dos agentes:** [`deploy/revisao-imagem`](deploy/revisao-imagem) e [`deploy/revisao`](deploy/revisao) são pequenos scripts para instalar em `/usr/local/bin/`.
+
+## Testes
+
+```bash
+python3 build.py
+python3 -m unittest discover -s tests -t .   # camadas, documentos e voz
+node tests/test_voice_ui.cjs                  # os botões de voz na tela
+```
+
+Os testes de documentos pulam sozinhos sem Ghostscript ou Chrome, e o teste de voz local pula sem o app OpenBot no Mac.
 
 ## Preparar um agente
 
